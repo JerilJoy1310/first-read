@@ -95,11 +95,11 @@ export function GuideEditor({ guide, version, canEdit, history }: { guide: Guide
         </section>
         <section className="sheet">
           <header><h2>Types of business</h2><p>An agent matches each business to one of these. It is not told which are closed.</p></header>
-          <table className="facts">
+          <table className="facts types">
             <tbody>
               {draft.classes.map((c) => (
                 <tr key={c.code}>
-                  <th scope="row" style={{ width: 230, color: "var(--ink)" }}>{c.name}</th>
+                  <th scope="row" style={{ color: "var(--ink)" }}>{c.name}</th>
                   <td className="quiet">{c.covers}</td>
                   <td className="nowrap">
                     {canEdit ? (
