@@ -224,7 +224,10 @@ async function copyTemplate(ws: string): Promise<void> {
   const approvedAt = new Date(Math.min(oldest - 30 * 60_000, (scored?.at.getTime() ?? now) + 25 * 60_000));
   const approved = { release: RELEASE, by: "marcus", at: approvedAt.toISOString() };
 
-  const out: Record<string, Row[]> = { guides, submissions: [], messages: [], documents: [], runs: [], steps: [], decisions: [], events: [], policy_records: [] };
+  // The guide is older than that approval, on every copy.
+  const written = (g: Row) => new Date(Math.min(Date.parse(g.created_at as string), approvedAt.getTime() - 60 * 60_000)).toISOString();
+
+  const out: Record<string, Row[]> = { guides: guides.map((g) => ({ ...g, created_at: written(g) })), submissions: [], messages: [], documents: [], runs: [], steps: [], decisions: [], events: [], policy_records: [] };
   for (const s of subs) {
     const ref = s.ref as number;
     const own = (rows: Row[]) => rows.filter((r) => r.ref === ref);

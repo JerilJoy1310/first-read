@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { publishGuideAction } from "@/app/actions";
 import { fieldsOf } from "@/lib/domain/fields";
-import { list, longDate, money, plural } from "@/lib/domain/format";
+import { dayOf, list, money, plural } from "@/lib/domain/format";
 import { paramText, PARAM_LABEL, type Guide, type Rule } from "@/lib/domain/guide";
 import { personName } from "@/lib/domain/people";
 import { working } from "@/lib/working";
@@ -158,7 +158,7 @@ export function GuideEditor({ guide, version, canEdit, history }: { guide: Guide
         )}
         <section className="sheet">
           <header><h2>Versions</h2></header>
-          <ul className="todo">{history.map((h) => <li key={h.version}><strong>Version {h.version}</strong><p className="small quiet">{personName(h.author)}, {longDate(h.at)}</p><p className="small">{h.note}</p></li>)}</ul>
+          <ul className="todo">{history.map((h) => <li key={h.version}><strong>Version {h.version}</strong><p className="small quiet">{personName(h.author)}, {dayOf(h.at)}</p><p className="small">{h.note}</p></li>)}</ul>
         </section>
       </aside>
     </div>

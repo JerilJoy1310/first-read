@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { SignRelease } from "@/components/SignRelease";
 import { listApprovals, mayStop, RELEASE } from "@/lib/approval";
 import { FIELDS } from "@/lib/domain/fields";
-import { clock, list, longDate } from "@/lib/domain/format";
+import { clock, dayOf, list } from "@/lib/domain/format";
 import { FIRST_GUIDE } from "@/lib/domain/guide";
 import { person as who, personName } from "@/lib/domain/people";
 import type { Score } from "@/lib/evaluate";
@@ -17,6 +17,9 @@ export default async function Checks() {
   const [e, signed] = await Promise.all([latestEvaluation(), listApprovals(ws)]);
   const last = signed[0];
   const running = last?.action === "approved" && last.release === RELEASE;
+  // The times on a sample desk are moved to look recent, so for a day after a scoring its approval can seem to come first. The date is left out until it does not.
+  const first = signed.filter((a) => a.action === "approved" && a.release === RELEASE).at(-1);
+  const scoredOn = e && (!first || e.at <= first.at) ? `${dayOf(e.at)} ` : "";
   const scores = e?.results.scores ?? [];
   const papers = scores.filter((s) => s.facts.total > 0);
   const sum = (f: (s: Score) => number) => papers.reduce((a, s) => a + f(s), 0);
@@ -62,7 +65,7 @@ export default async function Checks() {
             </div>
           </section>
           <section className="sheet" style={{ marginTop: 16 }}>
-            <header><h2>File by file</h2><p>Scored {longDate(e.at.toISOString())} with {e.results.models.reader.split("/").pop()} reading and {e.results.models.analyst.split("/").pop()} weighing</p></header>
+            <header><h2>File by file</h2><p>Scored {scoredOn}with {e.results.models.reader.split("/").pop()} reading and {e.results.models.analyst.split("/").pop()} weighing</p></header>
             <div className="scroll">
               <table className="facts">
                 <thead><tr><th>Submission</th><th>Facts</th><th>Missing items</th><th>Guide rules</th><th>Where it went</th><th className="num">Time</th></tr></thead>

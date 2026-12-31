@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { query } from "../lib/db";
-import { getSubmission, listDecisions, listDocs, listEvents, listMessages, listSteps, listSubmissions } from "../lib/db/store";
+import { currentGuide, getSubmission, listDecisions, listDocs, listEvents, listMessages, listSteps, listSubmissions } from "../lib/db/store";
 import { decide, decisionEmail, passOn, sendQuestions, setFact, settle } from "../lib/desk";
 import { agentsHeld, listApprovals, RELEASE, signRelease } from "../lib/approval";
 import { groupsFor } from "../lib/desk-view";
@@ -227,6 +227,7 @@ describe("approving the agents", () => {
     expect(a).toMatchObject({ n: 1, release: RELEASE, action: "approved", by_person: "marcus" });
     const all = await listSubmissions(w);
     expect(all.every((s) => s.received_at > a.at)).toBe(true);
+    expect((await currentGuide(w)).created_at < a.at).toBe(true);
     const [d] = await listDecisions(w, 48198);
     expect(d.snapshot).toMatchObject({ agents_approved: { release: RELEASE, by: "marcus", at: a.at.toISOString() } });
     expect(sha256(canonical(d.snapshot))).toBe(d.snapshot_sha256);

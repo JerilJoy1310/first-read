@@ -33,9 +33,19 @@ export function shortDate(iso: string | null | undefined): string {
   return `${MONTHS[Number(m[2]) - 1].slice(0, 3)} ${Number(m[3])}, ${m[1]}`;
 }
 
-/** "Dec 31, 7:49 AM ET". Moments are shown in Tarnfield's own time; the sealed record keeps UTC. */
-const EASTERN = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
-export const clock = (at: string | Date) => `${EASTERN.format(new Date(at)).replace(/\u202f/g, " ")} ET`;
+/** Moments are shown in Tarnfield's own time on every page. What is sealed, and what is downloaded, keeps UTC. */
+const eastern = (parts: Intl.DateTimeFormatOptions) => {
+  const f = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", ...parts });
+  return (at: string | Date) => f.format(new Date(at)).replace(/\u202f/g, " ");
+};
+const minute = eastern({ month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+const second = eastern({ hour: "numeric", minute: "2-digit", second: "2-digit" });
+/** "Dec 31, 7:49 AM ET" */
+export const clock = (at: string | Date) => `${minute(at)} ET`;
+/** "7:49:05 AM ET", never split over two lines */
+export const timeOf = (at: string | Date) => `${second(at)} ET`.replaceAll(" ", "\u00a0");
+/** "December 31, 2026" */
+export const dayOf = eastern({ month: "long", day: "numeric", year: "numeric" });
 
 export function show(field: Pick<Field, "type">, value: Value): string {
   if (value === null || value === undefined || value === "") return "";

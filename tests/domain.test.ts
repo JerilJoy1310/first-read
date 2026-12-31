@@ -3,6 +3,7 @@ import { mayDecide } from "../lib/domain/authority";
 import { merge } from "../lib/domain/merge";
 import { locate, numbersIn, refusedRenewal, supports, verify, type DocText } from "../lib/domain/evidence";
 import { FIRST_GUIDE } from "../lib/domain/guide";
+import { clock, dayOf, timeOf } from "../lib/domain/format";
 import { bareName, calm, dayWithoutYear, nextDay, parseDate, parseNumber, parseValue, parseYesNo, plausible, stateCode } from "../lib/domain/parse";
 import { person } from "../lib/domain/people";
 import { chain, firstBreak } from "../lib/domain/record";
@@ -12,6 +13,14 @@ import type { Fact, FileDoc } from "../lib/domain/types";
 import { applySheetMap, splitAddress } from "../lib/documents/sheet";
 
 const doc: DocText = { id: "d1", name: "Test.pdf", media: "pdf", pages: [{ n: 1, text: "Annual gross receipts\n$31,500,000\nYear built 1998\nCover needed from March 1", scanned: false }, { n: 2, text: "Total  insured\nvalue  $18.4 million, effective 03/01/2027", scanned: false }] };
+
+describe("showing times", () => {
+  it("uses Tarnfield's own time and day on every page, also late in the evening and in summer", () => {
+    const late = "2027-01-01T00:35:14.000Z";
+    expect([clock(late), dayOf(late), timeOf(late)]).toEqual(["Dec 31, 7:35 PM ET", "December 31, 2026", "7:35:14\u00a0PM\u00a0ET"]);
+    expect(clock(new Date("2027-07-01T03:05:00Z"))).toBe("Jun 30, 11:05 PM ET");
+  });
+});
 
 describe("reading values", () => {
   it("reads money however it is written", () => {

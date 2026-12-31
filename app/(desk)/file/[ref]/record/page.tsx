@@ -7,7 +7,7 @@ import { listApprovals } from "@/lib/approval";
 import { getSubmission, guideAt, listDecisions, listDocs, listEvents, listSteps } from "@/lib/db/store";
 import { field } from "@/lib/domain/fields";
 import { locationName } from "@/lib/domain/file";
-import { longDate, plural, show } from "@/lib/domain/format";
+import { dayOf, plural, show, timeOf } from "@/lib/domain/format";
 import { clause } from "@/lib/domain/guide";
 import { KIND_NAME } from "@/lib/domain/merge";
 import { person as who, personName } from "@/lib/domain/people";
@@ -20,10 +20,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: `Record of ${(await params).ref}` };
 }
 
-const stamp = (d: Date | string) => {
-  const iso = typeof d === "string" ? d : d.toISOString();
-  return `${longDate(iso)}, ${iso.slice(11, 19)} UTC`;
-};
+const stamp = (at: Date | string) => `${dayOf(at)}, ${timeOf(at)}`;
 
 /** Everything a regulator or an internal auditor asks for about one submission, on one page. */
 export default async function RecordPage({ params }: Props) {
@@ -92,7 +89,7 @@ export default async function RecordPage({ params }: Props) {
           </table>
         </>
       ) : <p>The briefing agent did not produce a recommendation for this file.</p>}
-      <p className="small quiet" style={{ marginTop: 8 }}>Models used: {agents.map(([a, m]) => `${a} (${m})`).join(", ") || "none"}. {release && `${personName(release.by_person)} approved release ${release.release} of the agents on ${longDate(release.at.toISOString())}. `}The agents cannot decide, send an email or change a policy.</p>
+      <p className="small quiet" style={{ marginTop: 8 }}>Models used: {agents.map(([a, m]) => `${a} (${m})`).join(", ") || "none"}. {release && `${personName(release.by_person)} approved release ${release.release} of the agents on ${dayOf(release.at)}. `}The agents cannot decide, send an email or change a policy.</p>
 
       <h2>How it measured against the guide</h2>
       <p className="quiet small">Appetite guide version {f.guideVersion}, checked by fixed rules.</p>
@@ -135,11 +132,12 @@ export default async function RecordPage({ params }: Props) {
       </div>
 
       <h2>Everything that happened</h2>
+      <p className="quiet small">Shown in Eastern time. The sealed copy and the data you can download keep UTC.</p>
       <ul className="trail">
         {events.map((e) => (
           <li key={e.seq}>
             <span className={`dot ${e.kind}`} />
-            <time className="small quiet" dateTime={e.at}>{longDate(e.at).replace(/, \d{4}$/, "")}<br />{e.at.slice(11, 19)}</time>
+            <time className="small quiet" dateTime={e.at}>{dayOf(e.at).replace(/, \d{4}$/, "")}<br />{timeOf(e.at)}</time>
             <div>
               <p><strong className={e.kind === "person" ? "by-person" : undefined}>{who(e.actor) ? personName(e.actor) : e.actor.charAt(0).toUpperCase() + e.actor.slice(1)}</strong> {e.action}.</p>
               <p className="finger">{e.seq}. {e.hash}</p>
