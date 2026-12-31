@@ -176,7 +176,7 @@ Next.js on Vercel, Postgres on Supabase, models through the Vercel AI Gateway. C
 
 ## Run it yourself
 
-Node 22 or later.
+Node 24.
 
 ```bash
 npm install

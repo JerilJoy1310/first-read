@@ -5,7 +5,7 @@
   "description": "Submission intake and underwriting triage for Tarnfield Commercial Insurance (fictional). Agents do the first read. A person makes every decision.",
   "type": "module",
   "engines": {
-    "node": ">=22"
+    "node": "24.x"
   },
   "scripts": {
     "predev": "node scripts/copy-worker.mjs",
