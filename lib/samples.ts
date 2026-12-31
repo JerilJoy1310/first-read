@@ -23,7 +23,8 @@ export interface SampleCase {
   minutes_ago: number;
   body: string;
   files: { name: string; kind: string }[];
-  reply?: { body: string; files?: { name: string; kind: string }[]; answers?: Record<string, number> };
+  /** answers: what the reply settles, by fact. then: where the file should go next. */
+  reply?: { body: string; files?: { name: string; kind: string }[]; answers?: Record<string, string | number>; then?: string };
   account: Record<string, string | number | null>;
   locations: TruthLocation[];
   lossruns: { insurer: string; valued_on: string; claims: { date: string; type: string; incurred: number }[] }[];

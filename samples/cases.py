@@ -80,7 +80,7 @@ Dayton was built in 1998, Toledo in 1984 and Akron in 1966. The roof at Akron wa
 
 Let me know if you need anything else.
 
-Claire""", answers={"loc.1.year_built": 1998, "loc.2.year_built": 1984, "loc.3.year_built": 1966}),
+Claire""", answers={"location.1.year_built": 1998, "location.2.year_built": 1984, "location.3.year_built": 1966}, then="decide"),
     truth=dict(cls="printing", panels="no", special_products="no", missing=["year_built"], hits=[], lane="ask", decision="quote",
                note="Complete apart from the year built at all three plants. Sound file once the broker answers."),
 ))
@@ -272,7 +272,7 @@ Yes, there are 40 outdoor boat and RV spaces at Sandusky. That is about 6% of th
 
 The building figures are what they paid the contractor. We will get an updated rebuild cost for both sites, but it will take a couple of weeks.
 
-Luis""", answers={}),
+Luis""", answers={"account.locations_count": 2, "account.total_value_stated": 11100000}, then="ask"),
     truth=dict(cls="self_storage", panels="no", special_products="no", missing=[], hits=["P2", "P6", "P7"], lane="ask", decision="refer",
                conflicts=["locations_count", "total_value", "vehicle_storage"],
                note="The application says three sites, $12.6m and no outdoor vehicles. The schedule has two sites and $11.1m, and the email mentions 40 boat and RV spaces."),
@@ -357,7 +357,7 @@ Loss run attached, sorry I missed it.
 
 On the aircraft parts: they make bushings and pins for main landing gear on regional jets, to the customer's drawings. It was 11% of sales last year. They are AS9100 certified and they do have a separate aviation products policy with a $10 million limit. I can send a copy.
 
-Beth""", files=[dict(name="Kessler loss run.pdf", kind="claims")], answers={},
+Beth""", files=[dict(name="Kessler loss run.pdf", kind="claims")], answers={"claim.1.date": "2022-11-30", "claim.1.incurred": 23800, "claim.2.date": "2024-05-17", "claim.2.incurred": 8900}, then="refer",
         lossruns=[dict(insurer="Great Plains Mutual", valued_on="2026-12-18", period_from="2022-02-25", period_to="2027-02-25", policy="GPM-CPP-0471120", premium=[51000, 53800, 57200, 60900, 63500], claims=[
             claim("2022-11-30", "Property", "fire", "Coolant pump fire damaged one lathe, put out by staff", 23800, 0, "Closed"),
             claim("2024-05-17", "General liability", "slip and fall", "Visitor tripped on hose in loading bay", 8900, 0, "Closed"),

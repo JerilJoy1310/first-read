@@ -1,7 +1,7 @@
 import { factId, field } from "./domain/fields";
 import { indexes, val } from "./domain/file";
 import { bareName, plain, sameValue } from "./domain/parse";
-import type { FileDoc } from "./domain/types";
+import type { FileDoc, Group } from "./domain/types";
 import type { SampleCase, TruthLocation } from "./samples";
 
 /**
@@ -23,6 +23,28 @@ export interface Score {
   special: { what: string; ok: boolean }[];
   seconds: number;
   cost: number;
+}
+
+/** The same for a broker's reply: is what it settles on the file, and does the file go to the right place next? */
+export interface ReplyScore {
+  key: string;
+  ref: number;
+  name: string;
+  facts: { total: number; right: number; wrong: string[] };
+  lane: { expected: string; found: string; ok: boolean };
+  seconds: number;
+  cost: number;
+}
+
+export function scoreReply(c: SampleCase, file: FileDoc, run: { seconds: number; cost: number }): ReplyScore {
+  const wrong: string[] = [];
+  const want = Object.entries(c.reply?.answers ?? {});
+  for (const [id, truth] of want) {
+    const [group, ...rest] = id.split("."), f = field(group as Group, rest.at(-1)!), got = val(file, id);
+    if (got === null || !sameValue(f.type, got, truth)) wrong.push(`${f.label}: ${got === null ? "not found" : `read ${got}`}, should be ${truth}`);
+  }
+  const lane = { expected: c.reply?.then ?? "", found: file.triage?.lane ?? "" };
+  return { key: c.key, ref: c.ref, name: String(c.account.insured_name), facts: { total: want.length, right: want.length - wrong.length, wrong }, lane: { ...lane, ok: lane.expected === lane.found }, ...run };
 }
 
 /** Wording may differ, so free text is left out of the score. Names, places, numbers, dates and yes or no are in. */

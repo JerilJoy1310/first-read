@@ -71,10 +71,11 @@
    "reply": {
     "body": "Hi,\n\nThanks for the quick turnaround. Karen Delmar has confirmed the years the buildings went up:\n\nDayton was built in 1998, Toledo in 1984 and Akron in 1966. The roof at Akron was fully replaced in 2019.\n\nLet me know if you need anything else.\n\nClaire",
     "answers": {
-     "loc.1.year_built": 1998,
-     "loc.2.year_built": 1984,
-     "loc.3.year_built": 1966
-    }
+     "location.1.year_built": 1998,
+     "location.2.year_built": 1984,
+     "location.3.year_built": 1966
+    },
+    "then": "decide"
    },
    "account": {
     "insured_name": "Delmar Print Works, Inc.",
@@ -694,7 +695,11 @@
    ],
    "reply": {
     "body": "Hi,\n\nGood catch. The application is an old one. They sold the third site, in Huron, last October, so two sites is right and $11.1 million is the correct total.\n\nYes, there are 40 outdoor boat and RV spaces at Sandusky. That is about 6% of their income. Tenants insure their own boats.\n\nThe building figures are what they paid the contractor. We will get an updated rebuild cost for both sites, but it will take a couple of weeks.\n\nLuis",
-    "answers": {}
+    "answers": {
+     "account.locations_count": 2,
+     "account.total_value_stated": 11100000
+    },
+    "then": "ask"
    },
    "account": {
     "insured_name": "Lakefront Self Storage, Ltd.",
@@ -979,7 +984,13 @@
       "kind": "claims"
      }
     ],
-    "answers": {},
+    "answers": {
+     "claim.1.date": "2022-11-30",
+     "claim.1.incurred": 23800,
+     "claim.2.date": "2024-05-17",
+     "claim.2.incurred": 8900
+    },
+    "then": "refer",
     "lossruns": [
      {
       "insurer": "Great Plains Mutual",

@@ -6,7 +6,7 @@
  */
 import { rm } from "node:fs/promises";
 import type { CallAgent } from "../lib/agents/model";
-import { buildTemplate, runEvaluation, setupStatus } from "../lib/workspace";
+import { buildTemplate, runEvaluation, runReplies, setupStatus } from "../lib/workspace";
 
 const test = process.argv.includes("--test");
 let call: CallAgent | undefined;
@@ -16,5 +16,6 @@ if (process.argv.includes("--fresh")) await rm(".data", { recursive: true, force
 
 await buildTemplate(call);
 await runEvaluation(call);
+await runReplies(call);
 console.log(await setupStatus());
 process.exit(0);

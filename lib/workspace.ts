@@ -7,9 +7,9 @@ import { person } from "./domain/people";
 import { canonical, chain, sha256, type RecordEvent } from "./domain/record";
 import { getSubmission, latestRun, listSteps } from "./db/store";
 import { decide, decisionEmail, sendQuestions } from "./desk";
-import { score, type Score } from "./evaluate";
-import { deliver, prepare } from "./pipeline";
-import { brokerOf, SAMPLES, sampleEmail, type SampleCase } from "./samples";
+import { score, scoreReply, type ReplyScore, type Score } from "./evaluate";
+import { deliver, deliverReply, prepare } from "./pipeline";
+import { brokerOf, SAMPLES, sampleEmail, sampleReply, type SampleCase } from "./samples";
 
 /**
  * The sample desk.
@@ -27,6 +27,8 @@ const SCORING_VERSION = 9;
 const SCORING = `scoring-${SCORING_VERSION}`;
 /** The desk the scoring runs on. Its name starts with "template" so that it is never cleaned up as a visitor's. */
 const EVALUATION = `template-${SCORING}`;
+/** The same for what happens after a broker replies. */
+const REPLIES = "replies-1";
 
 /** What Tarnfield's people had already done before the visitor arrived, in minutes after the email came in. */
 const SCRIPT: Record<string, { after: number; act: (ws: string, ref: number) => Promise<void> }> = {
@@ -58,13 +60,15 @@ export interface SetupStatus {
   desk: { ref: number; sample: string; state: string }[];
   scored: number;
   of: number;
+  replies: boolean;
 }
 
 export async function setupStatus(): Promise<SetupStatus> {
   const [w] = await query<{ ready: boolean }>("select ready from first_read.workspaces where id = $1", [TEMPLATE]);
   const desk = await query<{ ref: number; sample: string; state: string }>("select ref, sample, state from first_read.submissions where ws = $1 order by ref", [TEMPLATE]);
   const [e] = await query<{ results: { scores: Score[] } }>("select results from first_read.evaluations where id = $1", [SCORING]);
-  return { version: TEMPLATE_VERSION, ready: w?.ready ?? false, desk, scored: e?.results.scores.length ?? 0, of: SAMPLES.length };
+  const [r] = await query("select id from first_read.evaluations where id = $1", [REPLIES]);
+  return { version: TEMPLATE_VERSION, ready: w?.ready ?? false, desk, scored: e?.results.scores.length ?? 0, of: SAMPLES.length, replies: Boolean(r) };
 }
 
 /** Take the job of building, unless someone else has it and has been seen in the last few minutes. */
@@ -131,17 +135,46 @@ export async function runEvaluation(call: CallAgent = callAgent, today?: string)
   }
   const scores: Score[] = [];
   for (const c of set) {
-    const [s, run] = [await getSubmission(EVALUATION, c.ref), await latestRun(EVALUATION, c.ref)];
-    if (!s?.file || !run?.finished_at) continue;
-    const steps = await listSteps(EVALUATION, c.ref, run.id);
-    scores.push(score(c, s.file, { seconds: Math.round((run.finished_at.getTime() - run.started_at.getTime()) / 1000), cost: steps.reduce((a, x) => a + x.cost, 0) }));
+    const r = await finished(EVALUATION, c.ref);
+    if (r) scores.push(score(c, r.file, r.run));
   }
   const results = { scoring: SCORING_VERSION, models: MODELS, scores };
   await query("insert into first_read.evaluations (id, at, results) values ($1, now(), $2::jsonb) on conflict do nothing", [SCORING, JSON.stringify(results)]);
 }
 
-export async function latestEvaluation(): Promise<{ at: Date; results: { scoring: number; models: typeof MODELS; scores: Score[] } } | null> {
-  return ((await query("select at, results from first_read.evaluations order by at desc limit 1"))[0] as never) ?? null;
+/** Lets the brokers on a copy of the sample desk reply, and scores what the agents make of it. */
+export async function runReplies(call: CallAgent = callAgent, today?: string): Promise<void> {
+  const ws = `template-${REPLIES}`;
+  const [have] = await query("select id from first_read.evaluations where id = $1", [REPLIES]);
+  if (have || !(await claim(ws))) return;
+  if (!(await getSubmission(ws, SAMPLES[0].ref))) await copyTemplate(ws);
+  const set = SAMPLES.filter((c) => c.reply && c.group === "desk");
+  await eachOf(set, 3, async (c) => {
+    const s = (await getSubmission(ws, c.ref))!;
+    if (s.state === "assistant" && s.file?.draft) await sendQuestions(ws, c.ref, person("maya")!, s.file.draft);
+    if (s.state !== "reading") await deliverReply(ws, c.ref, (await sampleReply(c, new Date()))!);
+    await prepare(ws, c.ref, "reply", { call, today });
+  });
+  const scores: ReplyScore[] = [];
+  for (const c of set) {
+    const r = await finished(ws, c.ref);
+    if (r) scores.push(scoreReply(c, r.file, r.run));
+  }
+  await query("insert into first_read.evaluations (id, at, results) values ($1, now(), $2::jsonb) on conflict do nothing", [REPLIES, JSON.stringify({ scores })]);
+}
+
+/** The file a run left behind, with how long it took and what it cost. */
+async function finished(ws: string, ref: number) {
+  const [s, run] = [await getSubmission(ws, ref), await latestRun(ws, ref)];
+  if (!s?.file || !run?.finished_at) return null;
+  const steps = await listSteps(ws, ref, run.id);
+  return { file: s.file, run: { seconds: Math.round((run.finished_at.getTime() - run.started_at.getTime()) / 1000), cost: steps.reduce((a, x) => a + x.cost, 0) } };
+}
+
+export async function latestEvaluation(): Promise<{ at: Date; results: { scoring: number; models: typeof MODELS; scores: Score[] }; replies: ReplyScore[] } | null> {
+  const [e] = await query("select at, results from first_read.evaluations where id like 'scoring-%' order by at desc limit 1");
+  const [r] = await query<{ results: { scores: ReplyScore[] } }>("select results from first_read.evaluations where id = $1", [REPLIES]);
+  return e ? ({ ...e, replies: r?.results.scores ?? [] } as never) : null;
 }
 
 async function eachOf<T>(items: T[], width: number, fn: (x: T) => Promise<void>) {

@@ -5,10 +5,10 @@ import { decide, passOn, sendQuestions, setFact, settle } from "../lib/desk";
 import { get, val } from "../lib/domain/file";
 import { person } from "../lib/domain/people";
 import { canonical, firstBreak, sha256 } from "../lib/domain/record";
-import { score } from "../lib/evaluate";
+import { score, type ReplyScore } from "../lib/evaluate";
 import { deliver, deliverReply, prepare } from "../lib/pipeline";
 import { brokerOf, sample, SAMPLES, sampleEmail, sampleReply } from "../lib/samples";
-import { buildTemplate, createWorkspace, resetWorkspace, setupStatus, TEMPLATE } from "../lib/workspace";
+import { buildTemplate, createWorkspace, resetWorkspace, runReplies, setupStatus, TEMPLATE } from "../lib/workspace";
 import { readFile } from "node:fs/promises";
 import { cells, readerAgent } from "../lib/agents/reader";
 import { mediaTypeOf, readDocument } from "../lib/documents/parse";
@@ -250,6 +250,19 @@ describe("when things go wrong", () => {
 });
 
 /** Each of these is a mistake a real model made on the sample files. Code now catches it. */
+describe("what happens after a broker replies", () => {
+  it("scores the reply agent on a copy of the desk, and leaves the desk itself alone", async () => {
+    await runReplies(fakeAgents, TODAY);
+    const [e] = await query<{ results: { scores: ReplyScore[] } }>("select results from first_read.evaluations where id like 'replies-%'");
+    const by = Object.fromEntries(e.results.scores.map((s) => [s.key, s]));
+    expect(by.delmar).toMatchObject({ facts: { total: 3, right: 3 }, lane: { expected: "decide", found: "decide" } });
+    expect(by.lakefront).toMatchObject({ facts: { total: 2, right: 2 }, lane: { found: "ask" } }); // the rebuild cost is still to come
+    expect(by.kessler).toMatchObject({ facts: { total: 4, right: 4 }, lane: { found: "refer" } });
+    expect((await getSubmission(TEMPLATE, 48211))!.state).toBe("assistant");
+    expect((await setupStatus()).replies).toBe(true);
+  });
+});
+
 describe("mistakes the models really made", () => {
   const bent = (agent: string, bend: (output: any, n: number) => void) => {
     let n = 0;
