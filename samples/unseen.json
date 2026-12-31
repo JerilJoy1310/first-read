@@ -116,7 +116,7 @@
   ],
   "account": {
    "insured_name": "Pinecrest Senior Living Partners LP",
-   "years_in_business": 28,
+   "years_in_business": 1998,
    "annual_revenue": 9600000,
    "payroll": 1020000,
    "employees": 14,
@@ -426,7 +426,7 @@
   ],
   "account": {
    "insured_name": "Lark & Finch Hospitality Group LLC",
-   "years_in_business": 15,
+   "years_in_business": 2011,
    "annual_revenue": 6940000,
    "payroll": 2310000,
    "employees": 84,
@@ -511,6 +511,334 @@
     "fires"
    ],
    "note": "Restaurants with 40% of revenue from alcohol and a refused renewal. The email says there were no fires; the claims report shows one."
+  }
+ },
+ {
+  "key": "brightwater",
+  "ref": 48222,
+  "group": "unseen",
+  "broker": "westmere",
+  "subject": "Brightwater Bottling - full package",
+  "minutes_ago": 0,
+  "body": "Hello,\n\nEverything is in the one PDF for Brightwater: letter, application, schedule and claims.\n\nRegards,\nLuis",
+  "files": [
+   {
+    "name": "Brightwater submission package.pdf",
+    "kind": "application"
+   }
+  ],
+  "account": {
+   "insured_name": "Brightwater Bottling Company, Inc.",
+   "years_in_business": "?",
+   "annual_revenue": 23800000,
+   "payroll": 4960000,
+   "employees": 97,
+   "effective_date": "2027-03-15",
+   "property_deductible": 10000,
+   "expiring_premium": 129500,
+   "prior_cancellation": "no",
+   "locations_count": 2,
+   "total_value_stated": 16940000
+  },
+  "locations": [
+   {
+    "name": "Scranton plant",
+    "address": "1400 Keystone Ave",
+    "city": "Scranton",
+    "state": "PA",
+    "zip": "18508",
+    "year_built": 1991,
+    "roof_year": 2014,
+    "area_sqft": 61000,
+    "sprinklers": "yes",
+    "building_value": 5900000,
+    "contents_value": 3650000,
+    "bi_value": 1800000,
+    "total_value": 11350000
+   },
+   {
+    "name": "Allentown warehouse",
+    "address": "905 S 12th St",
+    "city": "Allentown",
+    "state": "PA",
+    "zip": "18103",
+    "year_built": 2008,
+    "roof_year": 2008,
+    "area_sqft": 38500,
+    "sprinklers": "yes",
+    "building_value": 3100000,
+    "contents_value": 1900000,
+    "bi_value": 590000,
+    "total_value": 5590000
+   }
+  ],
+  "lossruns": [
+   {
+    "insurer": "Northgate Casualty",
+    "valued_on": "2026-12-14",
+    "claims": [
+     {
+      "date": "2023-10-02",
+      "type": "water",
+      "incurred": 38200
+     },
+     {
+      "date": "2025-07-19",
+      "type": "slip and fall",
+      "incurred": 9650
+     }
+    ]
+   }
+  ],
+  "truth": {
+   "cls": "food_general",
+   "missing": [],
+   "hits": [],
+   "lane": "decide",
+   "decision": "quote",
+   "note": "Complete and inside the guide. The last page is legal notices full of amounts that are nobody's facts."
+  }
+ },
+ {
+  "key": "northfork",
+  "ref": 48223,
+  "group": "unseen",
+  "broker": "pike",
+  "subject": "North Fork Millwork, eff 2/25",
+  "minutes_ago": 0,
+  "body": "Hi, workbook attached for North Fork, a cabinet maker in Roanoke. Four tabs: applicant, values, building details, losses. Let me know.\n\nDan",
+  "files": [
+   {
+    "name": "North Fork Millwork 2027.xlsx",
+    "kind": "locations"
+   }
+  ],
+  "account": {
+   "insured_name": "North Fork Millwork LLC",
+   "years_in_business": 2010,
+   "annual_revenue": 11400000,
+   "payroll": 2870000,
+   "employees": 58,
+   "effective_date": "2027-02-25",
+   "property_deductible": 5000,
+   "expiring_premium": 74300,
+   "prior_cancellation": "no"
+  },
+  "locations": [
+   {
+    "name": "Main shop",
+    "address": "4120 Airport Rd NW",
+    "city": "Roanoke",
+    "state": "VA",
+    "zip": "24012",
+    "year_built": 1978,
+    "roof_year": 2011,
+    "area_sqft": 34000,
+    "sprinklers": "yes",
+    "building_value": 3200000,
+    "contents_value": 2450000,
+    "bi_value": 1100000,
+    "total_value": 6750000
+   },
+   {
+    "name": "Finishing",
+    "address": "4150 Airport Rd NW",
+    "city": "Roanoke",
+    "state": "VA",
+    "zip": "24012",
+    "year_built": 1999,
+    "roof_year": 2019,
+    "area_sqft": 14200,
+    "sprinklers": "yes",
+    "building_value": 1350000,
+    "contents_value": 620000,
+    "bi_value": 400000,
+    "total_value": 2370000
+   },
+   {
+    "name": "Lumber store",
+    "address": "88 Rutrough Rd SE",
+    "city": "Roanoke",
+    "state": "VA",
+    "zip": "24014",
+    "year_built": 2012,
+    "roof_year": 2012,
+    "area_sqft": 18000,
+    "sprinklers": "no",
+    "building_value": 1480000,
+    "contents_value": 910000,
+    "bi_value": null,
+    "total_value": 2390000
+   }
+  ],
+  "lossruns": [
+   {
+    "insurer": "Great Plains Mutual",
+    "valued_on": "2026-12-10",
+    "claims": [
+     {
+      "date": "2024-04-03",
+      "type": "other",
+      "incurred": 12300
+     },
+     {
+      "date": "2026-01-28",
+      "type": "water",
+      "incurred": 21750
+     }
+    ]
+   }
+  ],
+  "truth": {
+   "cls": "furniture_wood",
+   "missing": [
+    "claims_years"
+   ],
+   "hits": [],
+   "lane": "ask",
+   "decision": null,
+   "note": "The claims sheet covers three years, not five."
+  }
+ },
+ {
+  "key": "monroe",
+  "ref": 48224,
+  "group": "unseen",
+  "broker": "orchard",
+  "subject": "Dental practice in Rochester",
+  "minutes_ago": 0,
+  "body": "Hi team,\n\nSmall one, so I will just type it out.\n\nMonroe Avenue Dental Group PLLC, 2210 Monroe Ave, Rochester NY 14618. Three dentists and 23 staff, so 26 people in all. They have been there twelve years and own the building. Takings last year were 4.1 million and payroll was 1.9 million.\n\nThe building is a single-story brick and steel (masonry non-combustible) building from 1996 with a new roof in 2018, 8,400 square feet, no sprinklers but a monitored alarm. They want it insured for $1.65 million, contents including the x-ray and chairs for 920k, and 1.2m of business income.\n\nProperty and GL at 1m/2m from April 5, with a $2,500 deductible. They are with Empire Surplus Lines now and pay $21,400. They have never been cancelled or non-renewed. No claims that they know of, and I have asked Empire for the loss run.\n\nThanks!\nBeth",
+  "files": [],
+  "account": {
+   "insured_name": "Monroe Avenue Dental Group PLLC",
+   "years_in_business": 12,
+   "annual_revenue": 4100000,
+   "payroll": 1900000,
+   "employees": 26,
+   "effective_date": "2027-04-05",
+   "property_deductible": 2500,
+   "expiring_premium": 21400,
+   "prior_cancellation": "no"
+  },
+  "locations": [
+   {
+    "name": "Rochester",
+    "address": "2210 Monroe Ave",
+    "city": "Rochester",
+    "state": "NY",
+    "zip": "14618",
+    "year_built": 1996,
+    "roof_year": 2018,
+    "area_sqft": 8400,
+    "sprinklers": "no",
+    "building_value": 1650000,
+    "contents_value": 920000,
+    "bi_value": 1200000,
+    "total_value": 3770000
+   }
+  ],
+  "lossruns": [],
+  "truth": {
+   "cls": "medical_office",
+   "missing": [
+    "claims_history"
+   ],
+   "hits": [],
+   "lane": "ask",
+   "decision": null,
+   "note": "No attachments at all. Only the claims report is missing."
+  }
+ },
+ {
+  "key": "susquehanna",
+  "ref": 48225,
+  "group": "unseen",
+  "broker": "halden",
+  "subject": "FW: Susquehanna Packaging renewal",
+  "minutes_ago": 0,
+  "body": "Team, please see below and attached. New to you. Property and GL from March 1.\n\nClaire Donnelly\nHalden Brokerage | 88 E Broad St, Suite 1100, Columbus, OH 43215 | (614) 555-0142\nThis message may contain confidential information. If you received it in error, please delete it.\n\n---------- Forwarded message ----------\nFrom: Gary Lindqvist <gary@susquehannapackaging.example>\nDate: Mon, Dec 21, 2026\nSubject: RE: renewal\n\nClaire,\n\nSigned application, the location list and the loss run are attached. On the location list I put yes for sprinklers at Harrisburg since we have the quote and they go in next summer. Everything else is the same as last year.\n\nGary\n\n> On Dec 17, 2026, Claire Donnelly wrote:\n> Hi Gary, could you send me the signed application, an updated list of locations and a current loss run? We need them before the holidays.",
+  "files": [
+   {
+    "name": "Susquehanna application.docx",
+    "kind": "application"
+   },
+   {
+    "name": "locations.csv",
+    "kind": "locations"
+   },
+   {
+    "name": "KH loss run.txt",
+    "kind": "claims"
+   }
+  ],
+  "account": {
+   "insured_name": "Susquehanna Packaging Supply, Inc.",
+   "years_in_business": 31,
+   "annual_revenue": 19250000,
+   "payroll": 3150000,
+   "employees": 52,
+   "effective_date": "2027-03-01",
+   "property_deductible": 10000,
+   "expiring_premium": 88900,
+   "prior_cancellation": "no"
+  },
+  "locations": [
+   {
+    "name": "Harrisburg DC",
+    "address": "3200 Industrial Rd",
+    "city": "Harrisburg",
+    "state": "PA",
+    "zip": "17110",
+    "year_built": 1987,
+    "roof_year": 2010,
+    "area_sqft": 58000,
+    "sprinklers": "?",
+    "building_value": 4850000,
+    "contents_value": 3900000,
+    "bi_value": 1250000,
+    "total_value": 10000000
+   },
+   {
+    "name": "Carlisle",
+    "address": "47 Commerce Dr",
+    "city": "Carlisle",
+    "state": "PA",
+    "zip": "17015",
+    "year_built": 2003,
+    "roof_year": 2003,
+    "area_sqft": 21000,
+    "sprinklers": "no",
+    "building_value": 1700000,
+    "contents_value": 1100000,
+    "bi_value": 300000,
+    "total_value": 3100000
+   }
+  ],
+  "lossruns": [
+   {
+    "insurer": "Keystone and Harbor",
+    "valued_on": "2026-12-18",
+    "claims": [
+     {
+      "date": "2023-02-04",
+      "type": "other",
+      "incurred": 17300
+     }
+    ]
+   }
+  ],
+  "truth": {
+   "cls": "wholesale_general",
+   "missing": [],
+   "hits": [
+    "?"
+   ],
+   "lane": "ask",
+   "decision": null,
+   "conflicts": [
+    "sprinklers"
+   ],
+   "note": "The list says Harrisburg has sprinklers. Further down the forwarded chain, the client says they go in next summer. Without them, a building of 58,000 square feet has to be referred."
   }
  }
 ]

@@ -119,10 +119,12 @@ export async function readerAgent(call: CallAgent, doc: DocText, kind: DocKind, 
     const o = r.output;
     const sheet = o.holds === "locations" ? applySheetMap(doc, o) : { locations: [], printedTotal: null };
     if (sheet.locations.length || o.holds === "locations") {
-      return {
-        ...rest(r),
-        reading: { doc: doc.id, docName: doc.name, kind: "locations", account: cells(doc, "account", o.account, received), locations: sheet.locations, lossruns: [], notes: notes(doc, o.notes), instructions: instructions(doc, o.instructions), printedTotal: sheet.printedTotal },
-      };
+      const reading: Reading = { doc: doc.id, docName: doc.name, kind: "locations", account: cells(doc, "account", o.account, received), locations: sheet.locations, lossruns: [], notes: notes(doc, o.notes), instructions: instructions(doc, o.instructions), printedTotal: sheet.printedTotal };
+      const others = otherSheets(doc, o.sheet);
+      if (!others) return { ...rest(r), reading };
+      // A workbook often holds the application and the claims as well, each on a sheet of its own.
+      const m = await call({ agent: "reader", model: "reader", effort: "low", schema: ReaderSchema, instructions: READER_RULES, prompt: asPrompt(others) });
+      return { ...both(rest(r), rest(m)), reading: join(reading, toReading(others, kind, m.output, received)) };
     }
     // Some brokers send claims or an application in a spreadsheet. Read it as an ordinary document.
   }
@@ -134,6 +136,29 @@ export async function readerAgent(call: CallAgent, doc: DocText, kind: DocKind, 
   const r = await call({ agent: "reader", model: "reader", effort: scan ? "medium" : "low", schema: ReaderSchema, instructions: READER_RULES, prompt });
   return { ...rest(r), reading: toReading(doc, kind, r.output, received) };
 }
+
+/** Everything in a workbook but the schedule of locations. Page numbers stay as they are, so a source still opens the right sheet. */
+function otherSheets(doc: DocText, schedule: string): DocText | null {
+  const at = Math.max(0, doc.sheets?.findIndex((s) => s.name === schedule) ?? 0);
+  const pages = doc.pages.filter((p, i) => i !== at && p.text.split("\n").length > 1);
+  return pages.length ? { ...doc, pages } : null;
+}
+
+function join(a: Reading, b: Reading): Reading {
+  const has = new Set(b.account.map((c) => c.key));
+  return {
+    ...a,
+    account: [...b.account, ...a.account.filter((c) => !has.has(c.key))],
+    locations: a.locations.length ? a.locations : b.locations,
+    details: a.locations.length ? b.locations : [],
+    lossruns: b.lossruns,
+    notes: [...a.notes, ...b.notes],
+    instructions: [...a.instructions, ...b.instructions.filter((x) => !a.instructions.some((y) => y.source.quote === x.source.quote))],
+  };
+}
+
+type Spent = Omit<AgentResult<unknown>, "output">;
+const both = (a: Spent, b: Spent): Spent => ({ ...a, tokensIn: a.tokensIn + b.tokensIn, tokensOut: a.tokensOut + b.tokensOut, cost: a.cost + b.cost, ms: a.ms + b.ms, toolCalls: [...a.toolCalls, ...b.toolCalls] });
 
 function rest<T>(r: AgentResult<T>): Omit<AgentResult<T>, "output"> {
   const { output: _o, ...x } = r;

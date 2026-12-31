@@ -38,6 +38,8 @@ export interface Reading {
   kind: DocKind;
   account: Cell[];
   locations: { cells: Cell[] }[];
+  /** More about the same locations, from another sheet of the same workbook. */
+  details?: { cells: Cell[] }[];
   lossruns: { cells: Cell[]; claims: { cells: Cell[] }[] }[];
   notes: Note[];
   /** Text aimed at software reading the file. */
@@ -93,6 +95,10 @@ export function merge(readings: Reading[], previous: Fact[] = []): { facts: Fact
       if (master) count = n + 1;
       for (const c of l.cells) put("location", i, c);
     });
+  }
+  for (const l of readings.flatMap((r) => r.details ?? [])) {
+    const i = matchLocation([...facts.values()], count, l.cells);
+    if (i !== null) for (const c of l.cells) put("location", i, c);
   }
   // A reply can only fill in or change a location we already know.
   for (const r of readings.filter((x) => x.kind === "reply")) {

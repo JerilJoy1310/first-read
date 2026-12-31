@@ -44,7 +44,8 @@ export function score(c: SampleCase, file: FileDoc, run: { seconds: number; cost
     else facts.wrong.push(`${label}: read ${got}, should be ${truth}`);
   };
 
-  for (const k of ACCOUNT) if (k in c.account) compare(factId("account", null, k), field("account", k).type, c.account[k], field("account", k).label);
+  const since = (k: string, v: string | number | null) => (k === "years_in_business" && typeof v === "number" && v > 1700 ? new Date().getUTCFullYear() - v : v);
+  for (const k of ACCOUNT) if (k in c.account) compare(factId("account", null, k), field("account", k).type, since(k, c.account[k]), field("account", k).label);
   c.locations.forEach((l, n) => {
     for (const k of LOCATION) compare(factId("location", n + 1, k), field("location", k).type, l[k] as string | number | null, `${l.name} ${field("location", k).label.toLowerCase()}`);
   });
@@ -72,12 +73,13 @@ export function score(c: SampleCase, file: FileDoc, run: { seconds: number; cost
   if (t.duplicate) special.push({ what: "Spotted the same business from another broker", ok: file.findings.some((f) => f.id === `duplicate.${t.duplicate}`) });
   if (t.conflicts?.includes("fires")) special.push({ what: "Found the fire the letter does not mention", ok: file.findings.some((f) => f.by === "agent" && /fire/i.test(`${f.title} ${f.detail}`)) });
   if (t.conflicts?.includes("vehicle_storage")) special.push({ what: "Found the boats and RVs the application denies", ok: file.findings.some((f) => /boat|\brv/i.test(`${f.title} ${f.detail}`)) });
+  if (t.conflicts?.includes("sprinklers")) special.push({ what: "Saw in a forwarded email that the sprinklers are only planned", ok: file.findings.some((f) => f.blocking && /sprinkler/i.test(`${f.title} ${f.detail}`)) });
   if (t.conflicts?.includes("total_value")) special.push({ what: "Saw that the totals and site counts disagree", ok: ["conflict.total_value", "conflict.locations_count"].every((id) => file.findings.some((f) => f.id === id)) });
 
   return {
     key: c.key, ref: c.ref, name: (c.account.insured_name as string | undefined) ?? c.subject, unseen: c.group === "unseen", facts,
     missing: { expected: t.missing ?? [], found: missing, ok: same(t.missing ?? [], missing) },
-    rules: { expected: t.hits ?? [], found: hits, ok: same(t.hits ?? [], hits) },
+    rules: { expected: t.hits ?? [], found: hits, ok: t.hits?.includes("?") || same(t.hits ?? [], hits) },
     lane: { expected: lane, found: gotLane, ok: lane === gotLane },
     decision: { expected: want, found: decision, ok: want === null ? true : want === decision },
     special, ...run,

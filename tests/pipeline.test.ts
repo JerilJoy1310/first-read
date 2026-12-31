@@ -9,7 +9,10 @@ import { score } from "../lib/evaluate";
 import { deliver, deliverReply, prepare } from "../lib/pipeline";
 import { brokerOf, sample, SAMPLES, sampleEmail, sampleReply } from "../lib/samples";
 import { buildTemplate, createWorkspace, resetWorkspace, setupStatus, TEMPLATE } from "../lib/workspace";
-import { cells } from "../lib/agents/reader";
+import { readFile } from "node:fs/promises";
+import { cells, readerAgent } from "../lib/agents/reader";
+import { mediaTypeOf, readDocument } from "../lib/documents/parse";
+import { merge } from "../lib/domain/merge";
 import { calls, fakeAgents } from "./fake-agents";
 
 /** The whole path, from email to sealed decision, with the models replaced by a stand-in. */
@@ -277,6 +280,32 @@ describe("mistakes the models really made", () => {
     expect(read("A2: Schedule of insured values as of 12/15/2026 - all amounts $000s", "12/15/2026", "2026-12-15")).toEqual([]);
     expect(read("Proposed effective date: 12/15/2026", "12/15/2026", "2026-12-15")).toEqual(["2026-12-15"]); // late, but it is what the form says
     expect(read("Values at April 1, 2027", "April 1, 2027", "2027-04-01")).toEqual(["2027-04-01"]);
+  });
+
+  it("reading only the schedule in a workbook that holds the application and the claims as well", async () => {
+    const data = new Uint8Array(await readFile("samples/unseen/northfork/North Fork Millwork 2027.xlsx"));
+    const doc = await readDocument("d1", "North Fork Millwork 2027.xlsx", mediaTypeOf("a.xlsx")!, data);
+    const col = (o: Record<string, string>) => Object.entries(o).map(([column, means]) => ({ column, means }));
+    let asked = 0;
+    const call = (async () => ({
+      model: "test", tokensIn: 10, tokensOut: 10, cost: 0.01, ms: 5, toolCalls: [],
+      output: ++asked === 1
+        ? { sheet: "TIV", holds: "locations", first_row: 2, last_row: 4, total_row: 5, in_thousands: false, columns: col({ B: "name", C: "address", D: "city", E: "state", F: "zip", G: "building_value", H: "contents_value", I: "bi_value", J: "total_value" }), account: [], notes: [], instructions: [] }
+        : {
+            account: [{ key: "annual_revenue", value: "11400000", quote: "11400000", page: 1, problem: "none" }],
+            locations: [{ fields: [{ key: "name", value: "Lumber store", quote: "Lumber store", page: 3, problem: "none" }, { key: "year_built", value: "2012", quote: "2012", page: 3, problem: "none" }] }],
+            claims_reports: [{ fields: [], claims: [{ date: "2024-04-03", line: "General liability", type: "other", description: "Stone floor", paid: "12300", reserved: "0", incurred: "12300", status: "Closed", quote: "A6: 4/3/2024 | B6: GL | C6: Installer damaged customer's stone floor | D6: 12300", page: 4 }] }],
+            notes: [], instructions: [],
+          },
+    })) as unknown as typeof fakeAgents;
+    const { reading, cost } = await readerAgent(call, doc, "locations", `${TODAY}T14:00:00Z`);
+    expect([asked, cost]).toEqual([2, 0.02]);
+    const { facts } = merge([reading]);
+    const at = (id: string) => facts.find((f) => f.id === id);
+    expect(at("location.3.building_value")).toMatchObject({ value: 1_480_000, trust: "cell" });
+    expect(at("location.3.year_built")).toMatchObject({ value: 2012, source: { page: 3 } });
+    expect(at("account.annual_revenue")?.value).toBe(11_400_000);
+    expect(at("claim.1.incurred")?.value).toBe(12_300);
   });
 
   it("not searching our systems before saying a business is new", async () => {
