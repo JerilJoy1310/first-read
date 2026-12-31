@@ -14,6 +14,12 @@ export const MODELS = {
   analyst: process.env.ANALYST_MODEL ?? "anthropic/claude-sonnet-5.6",
 };
 
+/**
+ * Submissions hold commercially sensitive data, so requests go only to providers that neither train
+ * on it nor keep it. Switch this off only to try a model on made-up documents.
+ */
+const PRIVATE = process.env.PRIVATE_MODELS !== "off";
+
 /** US dollars per million tokens, for the cost shown on each file. The gateway's own figure wins if it sends one. */
 const PRICE: Record<string, [input: number, output: number]> = {
   "anthropic/claude-haiku-5.5": [0.1, 0.5],
@@ -78,9 +84,8 @@ const ask = async <S extends z.ZodType>(c: AgentCall<S>, until: number): Promise
     abortSignal: AbortSignal.timeout(Math.max(1_000, until - Date.now())),
     providerOptions: {
       gateway: {
-        // Submissions hold commercially sensitive data: no training on it, and no retention by the provider.
-        disallowPromptTraining: true,
-        zeroDataRetention: process.env.ZERO_RETENTION !== "off",
+        disallowPromptTraining: PRIVATE,
+        zeroDataRetention: PRIVATE,
         tags: ["first-read", c.agent],
       },
     },
