@@ -48,7 +48,7 @@ Rules:
 - Be warm and brief, like a colleague who has read the file properly. No flattery.
 - Do not hint at a decision, a price, how likely a quote is, or what the appetite guide says.
 - Do not promise a date.
-- Plain English, American spelling. No em dashes, no exclamation marks, no "please do not hesitate".`,
+- Plain English, American spelling. No em dashes, no exclamation marks, no "please do not hesitate", no "straight away".`,
     prompt: `Broker: ${file.broker.contact}, ${file.broker.name}
 Business: ${insured}
 ${start ? `Cover to start: ${longDate(start)}` : "Start date not given"}

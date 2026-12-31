@@ -68,8 +68,13 @@ const RULES: Record<RuleId, (file: Input, rule: Rule, guide: Guide, today: strin
     if (!locs.length) return { status: "unknown", found: "No locations given." };
     const area = (i: number) => num(file, f(i, "area_sqft"));
     const spr = (i: number) => str(file, f(i, "sprinklers"));
-    const bad = locs.filter((i) => (area(i) ?? 0) > over && spr(i) === "no");
-    if (bad.length) return { status: "hit", refs: bad.flatMap((i) => [f(i, "sprinklers"), f(i, "area_sqft")]), found: `${bad.map((i) => `${locationName(file, i)} (${area(i)!.toLocaleString("en-US")} sq ft)`).join(" and ")} ${bad.length > 1 ? "have" : "has"} no sprinklers.` };
+    const bad = locs.filter((i) => (area(i) ?? 0) > over && spr(i) !== null && spr(i) !== "yes");
+    if (bad.length) {
+      const name = (i: number) => `${locationName(file, i)} (${area(i)!.toLocaleString("en-US")} sq ft)`;
+      const none = bad.filter((i) => spr(i) === "no"), some = bad.filter((i) => spr(i) !== "no");
+      const say = [none.length ? `${none.map(name).join(" and ")} ${none.length > 1 ? "have" : "has"} no sprinklers.` : "", some.length ? `${some.map(name).join(" and ")} ${some.length > 1 ? "have" : "has"} sprinklers in only part of the building.` : ""];
+      return { status: "hit", refs: bad.flatMap((i) => [f(i, "sprinklers"), f(i, "area_sqft")]), found: say.filter(Boolean).join(" ") };
+    }
     const blank = locs.filter((i) => spr(i) === null && (area(i) === null || area(i)! > over));
     if (blank.length) return { status: "unknown", refs: blank.map((i) => f(i, "sprinklers")), found: `Sprinklers not stated for ${locationNames(file, blank)}.` };
     const all = locs.every((i) => spr(i) === "yes");

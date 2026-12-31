@@ -45,7 +45,7 @@ export function show(field: Pick<Field, "type">, value: Value): string {
     case "date":
       return longDate(String(value));
     case "yesno":
-      return value === true || value === "yes" ? "Yes" : value === false || value === "no" ? "No" : String(value);
+      return value === true || value === "yes" ? "Yes" : value === false || value === "no" ? "No" : value === "partly" ? "Partly" : String(value);
     case "percent":
       return `${value}%`;
     case "miles":

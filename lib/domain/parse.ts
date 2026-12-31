@@ -78,11 +78,18 @@ export function nextDay(d: { month: number; day: number }, received: string): st
   return [y, y + 1, y + 2, y + 3].map((x) => iso(x, d.month, d.day)).find((x) => real(x) && x! >= earliest) ?? null;
 }
 
-export function parseYesNo(raw: unknown): "yes" | "no" | null {
+/** "partly" is for sprinklers that protect only some of a building. A percentage, as text or as a cell, counts too. */
+export function parseYesNo(raw: unknown): "yes" | "no" | "partly" | null {
   if (typeof raw === "boolean") return raw ? "yes" : "no";
   const s = String(raw).trim().toLowerCase();
-  if (/^(y|yes|true|full|fully|100%|wet|dry)\b/.test(s)) return "yes";
-  if (/^(n|no|none|false|0%|nil|not)\b/.test(s)) return "no";
+  const share = /^(\d+(?:\.\d+)?)\s*(%?)$/.exec(s);
+  if (share) {
+    const n = share[2] || Number(share[1]) > 1 ? Number(share[1]) / 100 : Number(share[1]);
+    return n <= 0 ? "no" : n >= 0.995 ? "yes" : "partly";
+  }
+  if (/^(part|partly|partial|partially|some)\b/.test(s)) return "partly";
+  if (/^(y|yes|true|full|fully|wet|dry)\b/.test(s)) return "yes";
+  if (/^(n|no|none|false|nil|not)\b/.test(s)) return "no";
   return null;
 }
 

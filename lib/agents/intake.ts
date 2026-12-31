@@ -16,7 +16,7 @@ export interface OpenSubmission {
 const Schema = z.object({
   kind: z.enum(["submission", "other"]).describe("submission: a broker asks Tarnfield to insure a business. other: anything else, such as a certificate request, a claim, a change to an existing policy or a general question"),
   other_advice: z.string().nullable().describe("If other: one sentence saying what it is and which team should have it. Otherwise null"),
-  insured_name: z.string().nullable().describe("The business to be insured, as written in the email or attachments. Null if no document names it"),
+  insured_name: z.string().nullable().describe("The business to be insured, as written in the email or attachments. Null if nothing you can read names it; scans are read by another agent after you"),
   summary: z.string().describe("One plain sentence for a busy underwriter: who the business is, where, what cover it wants and from when. No opinion. Do not guess a year. American spelling"),
   documents: z.array(z.object({ id: z.string(), kind: z.enum(["application", "locations", "claims", "cover_note", "other"]) })).describe("Every attachment, with its kind. locations: a schedule or statement of values. claims: a loss run or claims history from an insurer. cover_note: a letter from the broker"),
   same_business: z.array(z.object({

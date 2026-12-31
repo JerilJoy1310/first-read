@@ -25,6 +25,10 @@ describe("reading values", () => {
     for (const s of ["TBC", "?", "-", "n/a", "", "unknown"]) expect(parseValue("year", s)).toBeNull();
     expect(parseYesNo("?")).toBeNull();
   });
+  it("knows sprinklers in part of a building from none and from all", () => {
+    expect(["100%", "60%", "0%", "Partial", "None", "Yes, wet pipe"].map(parseYesNo)).toEqual(["yes", "partly", "no", "partly", "no", "yes"]);
+    expect([1, 0.5, 0].map(parseYesNo)).toEqual(["yes", "partly", "no"]); // a percentage cell in a spreadsheet
+  });
   it("knows a state by its name or its code", () => {
     expect(["Pennsylvania", "pa", "N.C.", "Ohio"].map(stateCode)).toEqual(["PA", "PA", "NC", "OH"]);
     expect(stateCode("Ontario")).toBeNull();
@@ -58,6 +62,14 @@ describe("reading values", () => {
     expect(parts("12 Main St\nSpringfield, Ohio 45501")).toEqual(["12 Main St", "Springfield", "OH", "45501"]);
     expect(parts("12 Main St, Suite 4, New York, New York 10001-1234")).toEqual(["12 Main St, Suite 4", "New York", "NY", "10001"]);
     expect(parts("100 Ohio Street, Toledo")).toEqual(["100 Ohio Street, Toledo"]);
+  });
+  it("does not take a subtotal in the middle of a schedule for a building", () => {
+    const rows = [["Property", "City", "ST", "Built", "Bldg $", "TIV $"], ["Oak Hill", "Nashville", "TN", 1996, 4200, 4960], ["Tennessee subtotal", null, null, null, 4200, 4960], ["Doctors Park", "Asheville", "NC", 1985, 3150, 3690], ["GRAND TOTAL", null, null, null, 7350, 8650]];
+    const sheet: DocText = { id: "d2", name: "sov.csv", media: "sheet", pages: [], sheets: [{ name: "Sheet1", rows }] };
+    const columns = [["A", "name"], ["B", "city"], ["C", "state"], ["D", "year_built"], ["E", "building_value"], ["F", "total_value"]].map(([column, means]) => ({ column, means }));
+    const r = applySheetMap(sheet, { sheet: "Sheet1", first_row: 2, last_row: 4, total_row: 5, in_thousands: true, columns });
+    expect(r.locations.map((l) => l.cells[0].value)).toEqual(["Oak Hill", "Doctors Park"]);
+    expect(r.printedTotal?.value).toBe(8_650_000);
   });
   it("splits an address whatever the agent called the column, and does not take a row number for a name", () => {
     const sheet: DocText = { id: "d2", name: "Values.xlsx", media: "sheet", pages: [], sheets: [{ name: "Sheet1", rows: [["No.", "Address", "TIV"], [1, "1840 W Green Dr, High Point, NC 27260", 8_900_000]] }] };

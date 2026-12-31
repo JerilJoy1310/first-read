@@ -13,10 +13,10 @@ import { replyAgent } from "./agents/reply";
 import { mediaTypeOf, readDocument } from "./documents/parse";
 import type { DocText } from "./domain/evidence";
 import { field } from "./domain/fields";
-import { totals } from "./domain/file";
+import { str, totals } from "./domain/file";
 import type { Guide } from "./domain/guide";
 import { KIND_NAME, toCheck, type DocKind, type Reading } from "./domain/merge";
-import { list, plural } from "./domain/format";
+import { list, longDate, plural } from "./domain/format";
 import { personName } from "./domain/people";
 import { sha256, type RecordEvent } from "./domain/record";
 import { findMissing } from "./domain/rules";
@@ -121,6 +121,8 @@ async function step<T>(c: Ctx, key: string, agent: string, title: string, fn: ()
     throw e;
   }
 }
+/** The same record found twice is one match. */
+const union = (...found: Intake["same_business"][]) => [...new Map(found.flat().map((m) => [`${m.source}${m.id.replace(/\D/g, "")}`, m])).values()];
 const beat = (c: Ctx) => query("update first_read.runs set beat_at = now() where ws = $1 and ref = $2 and id = $3", [c.ws, c.ref, c.run.id]);
 
 /** An agent that fails should cost its own contribution, not the whole file. */
@@ -210,8 +212,7 @@ async function readRun(c: Ctx, guide: Guide, version: number, today: string) {
       step(c, "intake", "intake", "Sort the email and look for the business in our systems", async () => {
         const r = await intakeAgent(call, { email: { from: first.from_name, fromEmail: first.from_email, subject: first.subject, body: first.body }, docs: attachments.map((d) => texts[d.id]), open });
         const o = r.output;
-        const id = (m: Intake["same_business"][number]) => `${m.source}${m.id.replace(/\D/g, "")}`;
-        o.same_business = [...new Map([...sameName(o.insured_name, open), ...o.same_business].map((m) => [id(m), m])).values()];
+        o.same_business = union(sameName(o.insured_name, open), o.same_business);
         return { ...r, note: o.kind === "other" ? (o.other_advice ?? "Not a submission") : `${(o.insured_name ?? "Business not named").replace(/\.$/, "")}. ${o.documents.length ? `Sorted ${plural(o.documents.length, "document")}. ` : ""}${o.same_business.length ? `Found ${plural(o.same_business.length, "match", "matches")} in our systems` : "Not seen before"}` };
       }),
     );
@@ -277,6 +278,7 @@ async function readRun(c: Ctx, guide: Guide, version: number, today: string) {
   // 4. Put the facts together and note every disagreement.
   const sheet = await step(c, "merge", "code", "Put the facts together and compare them", async () => {
     const g = gatherFacts(readings, before?.facts);
+    if (intake) intake.same_business = union(sameName(str(g, "account.insured_name"), open), intake.same_business); // a scan gives its name only now
     const own = ownSystems(intake, g, { email: first.from_email, name: first.from_name }, open, ref);
     const found = [...g.findings, ...(isReply ? before!.findings.filter((f) => /^(duplicate|history|broker)\./.test(f.id)) : own.findings)];
     for (const name of unread) found.push({ id: `unread.${name}`, kind: "concern", by: "code", blocking: true, state: "open", title: "One document could not be read", detail: `The agents could not read ${name}. Open it and enter what matters by hand.`, sources: [], ask: null });
@@ -330,7 +332,7 @@ async function readRun(c: Ctx, guide: Guide, version: number, today: string) {
   findings = findings.map((f) => (answered.has(f.id) && f.state !== "settled" ? { ...f, state: "settled", settled: { by: "broker", at: now, note: answered.get(f.id)! } } : f));
   const askedBefore = (before?.findings ?? []).filter((f) => f.id.startsWith("ask.")).map((f) => (answered.has(f.id) ? { ...f, state: "settled" as const, settled: { by: "broker", at: now, note: answered.get(f.id)! } } : f));
 
-  const base: FileDoc = { ...emptyFile(intake?.summary ?? before?.summary ?? s.subject, isReply ? before!.broker : sheet.broker, version), facts: sheet.facts, business, findings: [...findings, ...askedBefore], missing: before?.missing ?? [] };
+  const base: FileDoc = { ...emptyFile((intake?.insured_name ? intake.summary : null) ?? before?.summary ?? inShort(sheet) ?? s.subject, isReply ? before!.broker : sheet.broker, version), facts: sheet.facts, business, findings: [...findings, ...askedBefore], missing: before?.missing ?? [] };
   const judged = await step(c, "rules", "code", `Check it against appetite guide ${version}`, async () => {
     const f = applyGuide(base, guide, today);
     const hits = f.checks.filter((x) => x.status === "hit");
@@ -407,6 +409,14 @@ async function finish(c: Ctx, rev: number, file: FileDoc, state: State, owner: s
 function emptyFile(summary: string, broker: FileDoc["broker"], guideVersion: number, otherAdvice?: string): FileDoc {
   const none = { facts: [] };
   return { kind: otherAdvice ? "other" : "submission", summary, ...(otherAdvice ? { otherAdvice } : {}), broker, facts: [], business: null, findings: [], missing: [], checks: [], totals: totals(none), triage: null, recommendation: null, draft: null, guideVersion };
+}
+
+/** Used when the papers were scans, so that the intake agent could not say who the business is. */
+function inShort(file: Pick<FileDoc, "facts">): string | null {
+  const name = str(file, "account.insured_name");
+  if (!name) return null;
+  const does = str(file, "account.operations"), cover = str(file, "account.lines_requested"), start = str(file, "account.effective_date");
+  return [`${name}.`, does ? `${does.replace(/\.$/, "")}.` : "", cover ? `Asks for ${cover.charAt(0).toLowerCase()}${cover.slice(1)}${start ? ` from ${longDate(start)}` : ""}.` : ""].filter(Boolean).join(" ").replace(/\.\./g, ".");
 }
 
 function readNote(r: Reading, scan: boolean): string {

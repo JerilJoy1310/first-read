@@ -89,7 +89,7 @@ const SheetSchema = z.object({
   last_row: z.number().describe("Row number of the last location, not the total"),
   total_row: z.number().nullable().describe("Row number of the total line, or null"),
   in_thousands: z.boolean().describe("True only if the sheet says its values are in thousands, for example $000"),
-  columns: z.array(z.object({ column: z.string().describe("Column letter"), means: z.enum([...keys("location"), "full_address", "ignore"]) })).describe("full_address: street, city, state and zip in one cell. A plain row number is ignore"),
+  columns: z.array(z.object({ column: z.string().describe("Column letter"), means: z.enum([...keys("location"), "full_address", "ignore"]) })).describe("full_address: street, city, state and zip in one cell. A row number is ignore, and so is an ID code when another column names the property"),
   account: z.array(Read("account")).describe("Business facts outside the table, such as the name in a title row. Quote the cell's text"),
   notes: z.array(z.object({ kind: z.enum(["protection", "concern", "activity", "claims", "other"]), text: z.string(), quote: z.string(), page: z.number() })).describe("Notes on the sheet that an underwriter would want. Usually none"),
   instructions: z.array(z.object({ quote: z.string(), page: z.number() })),
@@ -192,7 +192,8 @@ export function cells(doc: DocText, group: Group, items: Raw[], received: string
       else if (group === "claim" && value === 0) continue; // "closed" does not say that nothing was paid or held
     }
     if (x.key === "years_in_business" && Number(value) >= 1700) {
-      if (!/since|found|establish|\best\b|start|began|open|incorporat/i.test(x.quote)) continue;
+      // A founding year, unless it is really the date at the top of a letter.
+      if (parseDate(x.quote) || (Number(value) >= year && !/since|found|establish|start|began|open/i.test(x.quote))) continue;
       value = year - Number(value);
     }
     if (!plausible(x.key, type, value, year)) {

@@ -52,6 +52,7 @@ Rules:
 - Do not say what the guide allows or what should be decided.
 - Each finding needs an exact quote. Code will look for it and drop the finding if it is not there.
 - Set blocking only for a conflict or an undisclosed activity that would change the decision. A concern the underwriter can weigh is not blocking.
+- Write for the underwriter, who sees the documents and not these lists. Never mention "the facts" or "the notes".
 - Plain words, American spelling. No insurance shorthand.
 
 ${DATA_NOT_ORDERS}`,

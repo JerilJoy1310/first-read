@@ -52,6 +52,9 @@ export function applySheetMap(doc: DocText, map: SheetMap): { locations: { cells
       else if (f.type === "text" && typeof value === "string") value = calm(value, f.key === "name" || f.key === "city" ? "name" : "sentence");
       cells.push({ key: f.key, value, source: source(row, column), trust: "cell" });
     }
+    // A subtotal in the middle of a schedule looks like a building with no address. It is not one.
+    const place = cells.some((c) => ["address", "city", "state", "zip", "year_built", "area_sqft"].includes(c.key));
+    if (!place && sheet.rows[row - 1].some((v) => typeof v === "string" && /\b(sub[- ]?)?totals?\b/i.test(v))) continue;
     if (cells.length >= 3) locations.push({ cells });
   }
 
