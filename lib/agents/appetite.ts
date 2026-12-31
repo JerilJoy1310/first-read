@@ -67,8 +67,8 @@ function run(call: CallAgent, { file, readings, docs, guide }: { file: Pick<File
   const noteLines = readings.flatMap((r) => r.notes.map((n) => `${r.doc} | ${n.text} | "${n.source.quote}"`));
   return call({
     agent: "appetite",
-    model: "analyst",
-    effort: "low",
+    model: "reader",
+    effort: "medium",
     schema: Schema,
     instructions: `You are the appetite agent at Tarnfield Commercial Insurance. You match a business to one of the types in Tarnfield's appetite guide and answer two factual questions about it.
 
