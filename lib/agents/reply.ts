@@ -11,7 +11,7 @@ import { toReading } from "./reader";
 import { factTable } from "./view";
 
 const keys = (g: "account" | "location") => fieldsOf(g).map((f) => f.key) as [string, ...string[]];
-const Read = (g: "account" | "location") => z.object({ key: z.enum(keys(g)), value: z.string().describe("Plain digits in full for money and numbers, YYYY-MM-DD for dates, yes or no for yes/no fields"), quote: z.string().describe("Exact words from the reply, copied character for character, with the value in them"), page: z.number(), doubt: z.string().nullable() });
+const Read = (g: "account" | "location") => z.object({ key: z.enum(keys(g)), value: z.string().describe("Plain digits in full for money and numbers, YYYY-MM-DD for dates with 0000 for a year the reply does not give, yes or no for yes/no fields"), quote: z.string().describe("Exact words from the reply, copied character for character, with the value in them"), page: z.number(), doubt: z.string().nullable() });
 
 const Schema = z.object({
   answers: z.array(
@@ -28,7 +28,7 @@ const Schema = z.object({
 });
 
 /** Reads the broker's answer against what we asked, and says plainly what is still open. */
-export async function replyAgent(call: CallAgent, input: { reply: DocText; attachments: string[]; items: Outstanding[]; file: Pick<FileDoc, "facts">; readings: Reading[] }) {
+export async function replyAgent(call: CallAgent, input: { reply: DocText; received: string; attachments: string[]; items: Outstanding[]; file: Pick<FileDoc, "facts">; readings: Reading[] }) {
   const { reply, items, file, readings, attachments } = input;
   const names = indexes(file, "location").map((i) => locationName(file, i));
   const r = await call({
@@ -64,7 +64,7 @@ Attached to the reply: ${attachments.join(", ") || "nothing"}`,
     claims_reports: [],
     notes: o.notes,
     instructions: o.instructions,
-  });
+  }, input.received);
   // The location's name is only for matching. The file keeps the name it already has.
   return { ...r, output: { reading, answers: o.answers.filter((a) => items.some((i) => i.id === a.id)) } };
 }

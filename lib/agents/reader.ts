@@ -3,10 +3,10 @@ import { z } from "zod";
 import { fieldsOf } from "../domain/fields";
 import { numbersIn, squash, verify, type DocText } from "../domain/evidence";
 import type { Cell, DocKind, Note, Reading } from "../domain/merge";
-import { parseDate, parseValue, stateCode } from "../domain/parse";
+import { calm, dayWithoutYear, nextDay, parseDate, parseValue, plausible, stateCode } from "../domain/parse";
 import type { FieldType } from "../domain/fields";
 import type { Group } from "../domain/types";
-import { applySheetMap } from "../documents/sheet";
+import { applySheetMap, splitAddress } from "../documents/sheet";
 import { asPrompt, DATA_NOT_ORDERS, isScan } from "./documents";
 import type { AgentResult, CallAgent } from "./model";
 
@@ -16,10 +16,10 @@ const guide = (g: Group) => fieldsOf(g).map((f) => `- ${f.key}: ${f.hint}`).join
 const Read = (g: Group) =>
   z.object({
     key: z.enum(keys(g)),
-    value: z.string().describe("The value. Money and numbers as plain digits in full (31500000, not 31.5M). Dates as YYYY-MM-DD. yes or no for yes/no questions"),
+    value: z.string().describe("The value. Money and numbers as plain digits in full (31500000, not 31.5M). Dates as YYYY-MM-DD, with 0000 for the year if the document does not give one. yes or no for yes/no questions"),
     quote: z.string().describe("The exact words in the document that contain this value, copied character for character. Keep it short"),
     page: z.number(),
-    doubt: z.string().nullable().describe("What is unclear, if the document is hard to read or contradicts itself here. Otherwise null"),
+    doubt: z.string().nullable().describe("Only when a person should look: this spot is hard to read, or the document gives two different values. One short sentence. Otherwise null"),
   });
 
 const ReaderSchema = z.object({
@@ -63,6 +63,7 @@ Rules:
 - If a field is blank, marked TBC or has a question mark, leave it out. A missing fact is useful. An invented one is dangerous.
 - Every value needs a quote: the exact characters from the document, short, with the value in it. Code will look for your quote in the document and reject the value if it is not there.
 - Give each fact once.
+- A claims report often lists several policy years. Give the first day of the earliest and the last day of the latest.
 
 Account fields:
 ${guide("account")}
@@ -107,7 +108,7 @@ export interface ReadResult extends Omit<AgentResult<unknown>, "output"> {
 }
 
 /** One reader per document. They run side by side and never see each other's work. */
-export async function readerAgent(call: CallAgent, doc: DocText, kind: DocKind, file?: { mediaType: string; data: Uint8Array }): Promise<ReadResult> {
+export async function readerAgent(call: CallAgent, doc: DocText, kind: DocKind, received: string, file?: { mediaType: string; data: Uint8Array }): Promise<ReadResult> {
   if (doc.media === "sheet") {
     const r = await call({ agent: "reader", model: "reader", effort: "low", schema: SheetSchema, instructions: SHEET_RULES, prompt: asPrompt(doc, kind) });
     const o = r.output;
@@ -115,7 +116,7 @@ export async function readerAgent(call: CallAgent, doc: DocText, kind: DocKind, 
     if (sheet.locations.length || o.holds === "locations") {
       return {
         ...rest(r),
-        reading: { doc: doc.id, docName: doc.name, kind: "locations", account: cells(doc, "account", o.account), locations: sheet.locations, lossruns: [], notes: notes(doc, o.notes), instructions: instructions(doc, o.instructions), printedTotal: sheet.printedTotal },
+        reading: { doc: doc.id, docName: doc.name, kind: "locations", account: cells(doc, "account", o.account, received), locations: sheet.locations, lossruns: [], notes: notes(doc, o.notes), instructions: instructions(doc, o.instructions), printedTotal: sheet.printedTotal },
       };
     }
     // Some brokers send claims or an application in a spreadsheet. Read it as an ordinary document.
@@ -126,7 +127,7 @@ export async function readerAgent(call: CallAgent, doc: DocText, kind: DocKind, 
   const prompt: string | ModelMessage[] =
     scan && file ? [{ role: "user", content: [{ type: "text", text: `${text}\n\nThe document is attached as a file. Read it from the image. Give page numbers from 1.` }, { type: "file", mediaType: file.mediaType, data: file.data }] }] : text;
   const r = await call({ agent: "reader", model: "reader", effort: scan ? "medium" : "low", schema: ReaderSchema, instructions: READER_RULES, prompt });
-  return { ...rest(r), reading: toReading(doc, kind, r.output) };
+  return { ...rest(r), reading: toReading(doc, kind, r.output, received) };
 }
 
 function rest<T>(r: AgentResult<T>): Omit<AgentResult<T>, "output"> {
@@ -135,20 +136,21 @@ function rest<T>(r: AgentResult<T>): Omit<AgentResult<T>, "output"> {
 }
 
 /** Turns what the agent said into typed values, checking every quote against the document. */
-export function toReading(doc: DocText, kind: DocKind, o: ReaderOutput): Reading {
+export function toReading(doc: DocText, kind: DocKind, o: ReaderOutput, received: string): Reading {
   return {
     doc: doc.id,
     docName: doc.name,
     kind,
-    account: cells(doc, "account", o.account),
-    locations: o.locations.map((l) => ({ cells: cells(doc, "location", l.fields) })).filter((l) => l.cells.length > 0),
+    account: cells(doc, "account", o.account, received),
+    locations: o.locations.map((l) => ({ cells: withAddress(cells(doc, "location", l.fields, received)) })).filter((l) => l.cells.length > 0),
     lossruns: o.claims_reports.map((c) => ({
-      cells: cells(doc, "lossrun", c.fields),
+      cells: withPeriod(doc, cells(doc, "lossrun", c.fields, received), o.claims_reports.length === 1),
       claims: c.claims.map((x) => ({
         cells: cells(
           doc,
           "claim",
           (["date", "line", "type", "description", "paid", "reserved", "incurred", "status"] as const).filter((k) => x[k] !== null).map((k) => ({ key: k, value: String(x[k]), quote: x.quote, page: x.page, doubt: null })),
+          received,
         ),
       })),
     })),
@@ -159,25 +161,73 @@ export function toReading(doc: DocText, kind: DocKind, o: ReaderOutput): Reading
 
 type Raw = { key: string; value: string; quote: string; page: number; doubt: string | null };
 
-function cells(doc: DocText, group: Group, items: Raw[]): Cell[] {
+const NAMES = new Set(["insured_name", "insurer", "current_insurer", "name", "address", "city", "mailing_address"]);
+
+function cells(doc: DocText, group: Group, items: Raw[], received: string): Cell[] {
   const types = new Map(fieldsOf(group).map((f) => [f.key, f.type]));
+  const year = Number(received.slice(0, 4));
   const out: Cell[] = [];
   for (const x of items) {
     const type = types.get(x.key);
     if (!type) continue;
+    if (out.some((c) => c.key === x.key && group !== "claim")) continue;
     let value = parseValue(type, x.value);
+    let doubt = x.doubt;
+    // "Cover from February 20": the day is in the document, the year is not. An agent would guess it; code works it out.
+    const bare = type === "date" ? dayWithoutYear(x.quote) : null;
+    if (bare && x.key === "effective_date") value = nextDay(bare, received);
+    else if (bare) doubt = "The document does not give the year.";
     if (value === null) continue;
     if (x.key === "state") value = stateCode(value) ?? value;
-    if (out.some((c) => c.key === x.key && group !== "claim")) continue;
+
     let v = verify(doc, type, { value, quote: x.quote, page: x.page });
     if (v.trust === "unfound") {
       // The value may be there even though the quote was joined up from two places. Look for the value itself.
       const again = findValue(doc, type, value, x.page);
       if (again) v = { source: { doc: doc.id, page: again.page, quote: again.quote }, trust: "found", doubt: null };
+      else if (group === "claim" && value === 0) continue; // "closed" does not say that nothing was paid or held
     }
-    out.push({ key: x.key, value, source: v.source, trust: v.trust, doubt: x.doubt ?? v.doubt });
+    if (x.key === "years_in_business" && Number(value) >= 1700) {
+      if (!/since|found|establish|\best\b|start|began|open|incorporat/i.test(x.quote)) continue;
+      value = year - Number(value);
+    }
+    if (!plausible(x.key, type, value, year)) {
+      console.warn(`[agents] ${doc.name}: ${x.key} = ${value} cannot be right, left out`);
+      continue;
+    }
+    if (type === "text" && typeof value === "string") value = calm(value, NAMES.has(x.key) ? "name" : "sentence");
+    out.push({ key: x.key, value, source: v.source, trust: v.trust, doubt: doubt ?? v.doubt });
   }
   return out;
+}
+
+/** A street field that holds the whole address still tells us the city, state and zip. */
+function withAddress(cs: Cell[]): Cell[] {
+  const a = cs.find((c) => c.key === "address");
+  if (!a || cs.some((c) => c.key === "state")) return cs;
+  const parts = splitAddress(String(a.value));
+  if (parts.length < 2) return cs;
+  return [...cs.filter((c) => c !== a), ...parts.filter((p) => p.key === "address" || !cs.some((c) => c.key === p.key)).map((p) => ({ ...a, ...p }))];
+}
+
+/**
+ * Whether five years are covered decides if the broker is chased, so code does not leave it to
+ * the agent: if a period is missing, it reads the policy years printed on the report.
+ */
+function withPeriod(doc: DocText, cs: Cell[], only: boolean): Cell[] {
+  const has = (k: string) => cs.some((c) => c.key === k && c.trust !== "unfound");
+  if (!only || (has("period_from") && has("period_to"))) return cs;
+  const spans: { from: string; to: string; page: number; quote: string }[] = [];
+  for (const p of doc.pages) {
+    for (const m of p.text.matchAll(/(\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}|[A-Z][a-z]{2,8}\.?\s+\d{1,2},?\s+\d{4})\s*(?:to|through|thru|until|-|\u2013)\s*(\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}|[A-Z][a-z]{2,8}\.?\s+\d{1,2},?\s+\d{4})/g)) {
+      const from = parseDate(m[1]), to = parseDate(m[2]);
+      if (from && to && from < to) spans.push({ from, to, page: p.n, quote: m[0] });
+    }
+  }
+  if (!spans.length) return cs;
+  const first = spans.reduce((a, b) => (b.from < a.from ? b : a)), last = spans.reduce((a, b) => (b.to > a.to ? b : a));
+  const cell = (key: string, value: string, s: typeof first): Cell => ({ key, value, source: { doc: doc.id, page: s.page, quote: s.quote }, trust: "found", doubt: null });
+  return [...cs.filter((c) => c.key !== "period_from" && c.key !== "period_to"), cell("period_from", first.from, first), cell("period_to", last.to, last)];
 }
 
 /** Only for values distinctive enough that finding them means something: dates, years, sums over 1,000. */

@@ -1,6 +1,6 @@
 # First Read
 
-A submission desk for Tarnfield Commercial Insurance (fictional). A broker's email becomes a prepared file in about a minute. Agents do the first read. A person makes every decision to quote, decline or refer.
+A submission desk for Tarnfield Commercial Insurance (fictional). A broker's email becomes a prepared file in under a minute. Agents do the first read. A person makes every decision to quote, decline or refer.
 
 **Use it:** link added with the first release
 No account needed. Pick a person on the first page. You get your own copy of the desk, so nothing you do affects anyone else.

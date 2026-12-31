@@ -1,6 +1,6 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
-import { applyGuide, carryOver, gatherFacts, ownSystems } from "./agents/assemble";
+import { applyGuide, carryOver, gatherFacts, ownSystems, sameName } from "./agents/assemble";
 import { appetiteAgent } from "./agents/appetite";
 import { briefAgent } from "./agents/brief";
 import { crossCheckAgent } from "./agents/crosscheck";
@@ -206,9 +206,10 @@ async function readRun(c: Ctx, guide: Guide, version: number, today: string) {
     intake = await optional(
       step(c, "intake", "intake", "Sort the email and look for the business in our systems", async () => {
         const r = await intakeAgent(call, { email: { from: first.from_name, fromEmail: first.from_email, subject: first.subject, body: first.body }, docs: attachments.map((d) => texts[d.id]), open });
-        const looked = [...new Set(r.toolCalls.map((t) => t.tool))].length;
         const o = r.output;
-        return { ...r, note: o.kind === "other" ? (o.other_advice ?? "Not a submission") : `${(o.insured_name ?? "Business not named").replace(/\.$/, "")}. ${o.documents.length ? `Sorted ${plural(o.documents.length, "document")}. ` : ""}${o.same_business.length ? `Found ${plural(o.same_business.length, "match", "matches")} in our systems` : looked ? "Not seen before" : ""}` };
+        const id = (m: Intake["same_business"][number]) => `${m.source}${m.id.replace(/\D/g, "")}`;
+        o.same_business = [...new Map([...sameName(o.insured_name, open), ...o.same_business].map((m) => [id(m), m])).values()];
+        return { ...r, note: o.kind === "other" ? (o.other_advice ?? "Not a submission") : `${(o.insured_name ?? "Business not named").replace(/\.$/, "")}. ${o.documents.length ? `Sorted ${plural(o.documents.length, "document")}. ` : ""}${o.same_business.length ? `Found ${plural(o.same_business.length, "match", "matches")} in our systems` : "Not seen before"}` };
       }),
     );
     if (intake?.kind === "other") {
@@ -239,7 +240,7 @@ async function readRun(c: Ctx, guide: Guide, version: number, today: string) {
           step(c, `read:${d.id}`, "reader", `Read ${d.id === latest.id ? "the email" : d.name}`, async () => {
             const scan = texts[d.id].pages.every((p) => p.scanned);
             const file = scan ? { mediaType: d.media_type, data: new Uint8Array((await getBlob(ws, ref, d.id))!.data) } : undefined;
-            const out = await readerAgent(call, texts[d.id], d.kind, file);
+            const out = await readerAgent(call, texts[d.id], d.kind, latest.at.toISOString(), file);
             await query("update first_read.documents set reading = $4::jsonb, kind = $5 where ws = $1 and ref = $2 and id = $3", [ws, ref, d.id, JSON.stringify(out.reading), out.reading.kind]);
             return { ...out, output: out.reading, note: readNote(out.reading, scan) };
           }),
@@ -256,7 +257,7 @@ async function readRun(c: Ctx, guide: Guide, version: number, today: string) {
     const items = outstanding(before);
     const r = await optional(
       step(c, `reply:${latest.id}`, "reply", "Match the reply to what we asked", async () => {
-        const out = await replyAgent(call, { reply: texts[latest.id], attachments: attachments.map((d) => `${d.name} (${KIND_NAME[d.kind]})`), items, file: before, readings: oldReadings });
+        const out = await replyAgent(call, { reply: texts[latest.id], received: latest.at.toISOString(), attachments: attachments.map((d) => `${d.name} (${KIND_NAME[d.kind]})`), items, file: before, readings: oldReadings });
         await query("update first_read.documents set reading = $4::jsonb where ws = $1 and ref = $2 and id = $3", [ws, ref, latest.id, JSON.stringify(out.output.reading)]);
         const yes = out.output.answers.filter((a) => a.answered).length;
         return { ...out, note: `${yes} of ${plural(items.length, "question")} answered` };
@@ -294,12 +295,12 @@ async function readRun(c: Ctx, guide: Guide, version: number, today: string) {
       optional(
         step(c, "appetite", "appetite", "Find the type of business in the guide", async () => {
           const r = await appetiteAgent(call, { file: sheet, readings, docs: kinds, guide });
-          return { ...r, note: r.output ? r.output.className : "The documents do not say" };
+          return { ...r, note: `${r.output.business?.className ?? "The documents do not say"}${r.output.look.length ? ". One point needs a person to look" : ""}` };
         }),
       ),
     ]);
-    agentFindings = x?.findings ?? [];
-    business = b;
+    agentFindings = [...(x?.findings ?? []), ...(b?.look ?? [])];
+    business = b?.business ?? null;
   } else {
     // What the reply adds: protections and concerns the broker mentioned while answering.
     const extra = newReadings.flatMap((r) => r.notes.filter((n) => n.kind === "protection" || n.kind === "concern").slice(0, 3).map((n, i): Finding => ({ id: `reply.${r.doc}.${i + 1}`, kind: n.kind as "protection" | "concern", by: "agent", blocking: false, state: "open", title: n.text.replace(/\.$/, ""), detail: "From the broker's reply.", sources: [n.source], ask: null })));

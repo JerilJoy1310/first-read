@@ -170,7 +170,7 @@ const RULES: Record<RuleId, (file: Input, rule: Rule, guide: Guide, today: strin
     const v = str(file, "account.prior_cancellation");
     const refs = ["account.prior_cancellation"];
     if (v === null) return { status: "unknown", found: "Not stated.", refs };
-    return { status: v === "yes" ? "hit" : "pass", found: v === "yes" ? "An insurer cancelled or refused to renew." : "No insurer has cancelled or refused to renew.", refs };
+    return { status: v === "yes" ? "hit" : "pass", found: v === "yes" ? "An insurer canceled or refused to renew." : "No insurer has canceled or refused to renew.", refs };
   },
 };
 
@@ -269,14 +269,16 @@ export function decideLane(file: Input, guide: Guide, checks: Check[], missing: 
   }
   const allowed: Decision[] = level > 1 ? ["refer", "decline"] : ["quote", "refer", "decline"];
   if (open.length + settle.length) {
-    const parts = [...open.map((m) => (m.where.length ? `${m.label.toLowerCase()} for ${list(m.where)}` : m.label.toLowerCase())), ...settle.map((x) => lowerFirst(x.title))];
-    return { lane: "ask", because: `${upperFirst(list(parts))}.`, allowed, level, levelReasons, route: "maya" };
+    const names = new Set(file.facts.filter((x) => ["insured_name", "name", "city"].includes(x.key)).flatMap((x) => String(x.value).split(/\W+/)));
+    const parts = [...open.map((m) => (m.where.length ? `${m.label.toLowerCase()} for ${list(m.where)}` : m.label.toLowerCase())), ...settle.map((x) => lowerFirst(x.title, names))];
+    return { lane: "ask", because: `Still open: ${parts.join("; ")}.`, allowed, level, levelReasons, route: "maya" };
   }
   if (level > 1) return { lane: "refer", because: levelReasons.join(" "), allowed, level, levelReasons, route: atLevel(level).id };
   return { lane: "decide", because: "Complete, inside the guide and inside an underwriter's authority.", allowed, level, levelReasons, route: atLevel(1).id };
 }
 
-/** Lower the first letter only when it is an ordinary word, so that names keep their capital. */
-const ORDINARY = /^(The|A|An|No|Not|Every|Year|Two|One|Three|Alcohol|Built|Sprinklers|Flood|Distance|Nothing|This|What|How|Which|Whether)\b/;
-const lowerFirst = (s: string) => (ORDINARY.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s);
-const upperFirst = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+/** Lower the first letter unless the word is a name or an abbreviation. */
+function lowerFirst(s: string, names: Set<string>): string {
+  const word = /^[A-Za-z']+/.exec(s)?.[0] ?? "";
+  return !word || names.has(word) || /[A-Z]/.test(word.slice(1)) ? s : s.charAt(0).toLowerCase() + s.slice(1);
+}

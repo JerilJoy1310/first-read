@@ -20,7 +20,7 @@ import { brokerOf, SAMPLES, sampleEmail, type SampleCase } from "./samples";
  */
 
 /** Raise this when prompts, models or samples change: the desk is then prepared again from scratch. */
-export const TEMPLATE_VERSION = 1;
+export const TEMPLATE_VERSION = 2;
 export const TEMPLATE = `template-${TEMPLATE_VERSION}`;
 const EVALUATION = `template-${TEMPLATE_VERSION}-scoring`;
 

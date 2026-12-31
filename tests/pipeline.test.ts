@@ -205,38 +205,97 @@ describe("when things go wrong", () => {
     if (c.agent === agent) throw new Error("model unavailable");
     return fakeAgents(c);
   }) as typeof fakeAgents;
+  /** A desk of its own for each test, so the same business does not turn up twice. */
+  const arrive = async (key: string, ref: number) => {
+    const c = sample(key)!;
+    const w = await createWorkspace();
+    await deliver(w, ref, await sampleEmail(c, new Date(`${TODAY}T14:00:00Z`)), brokerOf(c).name);
+    return w;
+  };
 
   it("still delivers a usable file when the briefing agent is down", async () => {
-    const c = sample("marlow")!;
-    await deliver(ws, 48230, await sampleEmail(c, new Date()), brokerOf(c).name);
-    await prepare(ws, 48230, "new", { call: failing("brief"), today: TODAY });
-    const s = (await getSubmission(ws, 48230))!;
+    const w = await arrive("marlow", 48230);
+    await prepare(w, 48230, "new", { call: failing("brief"), today: TODAY });
+    const s = (await getSubmission(w, 48230))!;
     expect(s.state).toBe("underwriter");
     expect(s.file!.recommendation).toBeNull();
     expect(s.file!.checks.length).toBeGreaterThan(10);
   });
 
   it("carries on from the last finished step after a crash, without paying for it twice", async () => {
-    const c = sample("marlow")!;
-    await deliver(ws, 48231, await sampleEmail(c, new Date()), brokerOf(c).name);
-    await prepare(ws, 48231, "new", { call: failing("reader"), today: TODAY });
-    expect((await getSubmission(ws, 48231))!.state).toBe("failed");
+    const w = await arrive("marlow", 48231);
+    await prepare(w, 48231, "new", { call: failing("reader"), today: TODAY });
+    expect((await getSubmission(w, 48231))!.state).toBe("failed");
     // As if the server had died mid-run: the run is still marked as running and has gone quiet.
-    await query("update first_read.runs set state = 'running', beat_at = now() - interval '10 minutes' where ws = $1 and ref = 48231", [ws]);
-    await query("update first_read.submissions set state = 'reading' where ws = $1 and ref = 48231", [ws]);
+    await query("update first_read.runs set state = 'running', beat_at = now() - interval '10 minutes' where ws = $1 and ref = 48231", [w]);
+    await query("update first_read.submissions set state = 'reading' where ws = $1 and ref = 48231", [w]);
     calls.length = 0;
-    await prepare(ws, 48231, "new", { call: fakeAgents, today: TODAY });
-    expect((await getSubmission(ws, 48231))!.state).toBe("underwriter");
+    await prepare(w, 48231, "new", { call: fakeAgents, today: TODAY });
+    expect((await getSubmission(w, 48231))!.state).toBe("underwriter");
     expect(calls.some((x) => x.agent === "intake")).toBe(false);
-    expect((await listSteps(ws, 48231)).every((s) => s.state === "done")).toBe(true);
+    expect((await listSteps(w, 48231)).every((s) => s.state === "done")).toBe(true);
   });
 
   it("does not run twice when two people open the file at once", async () => {
-    const c = sample("marlow")!;
-    await deliver(ws, 48232, await sampleEmail(c, new Date()), brokerOf(c).name);
-    await Promise.all([prepare(ws, 48232, "new", { call: fakeAgents, today: TODAY }), prepare(ws, 48232, "new", { call: fakeAgents, today: TODAY })]);
-    const runs = await query("select id from first_read.runs where ws = $1 and ref = 48232", [ws]);
+    const w = await arrive("marlow", 48232);
+    await Promise.all([prepare(w, 48232, "new", { call: fakeAgents, today: TODAY }), prepare(w, 48232, "new", { call: fakeAgents, today: TODAY })]);
+    const runs = await query("select id from first_read.runs where ws = $1 and ref = 48232", [w]);
     expect(runs.length).toBeLessThanOrEqual(2);
-    expect((await getSubmission(ws, 48232))!.state).toBe("underwriter");
+    expect((await getSubmission(w, 48232))!.state).toBe("underwriter");
+  });
+});
+
+/** Each of these is a mistake a real model made on the sample files. Code now catches it. */
+describe("mistakes the models really made", () => {
+  const bent = (agent: string, bend: (output: any, n: number) => void) => {
+    let n = 0;
+    return (async (c) => {
+      const r = await fakeAgents(c);
+      if (c.agent === agent) bend(r.output, ++n);
+      return r;
+    }) as typeof fakeAgents;
+  };
+  const go = async (key: string, ref: number, call: typeof fakeAgents) => {
+    const c = sample(key)!;
+    const w = await createWorkspace();
+    await deliver(w, ref, await sampleEmail(c, new Date(`${TODAY}T14:00:00Z`)), brokerOf(c).name);
+    await prepare(w, ref, "new", { call, today: TODAY });
+    return (await getSubmission(w, ref))!;
+  };
+
+  it("guessing the year when an email only says February 12", async () => {
+    const s = await go("marlow", 48240, bent("reader", (o) => o.account?.forEach((x: any) => x.key === "effective_date" && !/20\d\d/.test(x.quote) && (x.value = "2025-02-12"))));
+    expect(val(s.file!, "account.effective_date")).toBe("2027-02-12");
+    expect(s.file!.findings.filter((f) => f.kind === "conflict")).toEqual([]);
+    expect(s.lane).toBe("decide");
+  });
+
+  it("not searching our systems before saying a business is new", async () => {
+    const s = await go("kessler2", 48241, bent("intake", (o) => (o.same_business = [])));
+    expect(s.file!.findings.some((f) => f.id === "duplicate.48205")).toBe(true);
+    expect(s.lane).toBe("check");
+  });
+
+  it("saying the business makes aircraft parts without showing where it read that", async () => {
+    const lose = (o: any) => Object.assign(o.special_products, { doc: null, quote: null });
+    const second = await go("kessler", 48242, bent("appetite", (o, n) => n === 1 && lose(o)));
+    expect(second.file!.checks.find((c) => c.rule === "G1")!.status).toBe("hit"); // it was asked again and found the words
+    const never = await go("kessler", 48243, bent("appetite", lose));
+    expect(never.file!.checks.find((c) => c.rule === "G1")!.status).toBe("pass"); // not counted, but not dropped either
+    expect(never.file!.findings.find((f) => f.id === "look.special_products")).toMatchObject({ blocking: true, state: "open" });
+  });
+
+  it("naming the wrong document for a quote that is real", async () => {
+    const s = await go("kessler", 48244, bent("appetite", (o) => (o.special_products.doc = "Kessler application.pdf")));
+    expect(s.file!.checks.find((c) => c.rule === "G1")!.status).toBe("hit");
+  });
+
+  it("leaving out the period a claims report covers, and calling a letter's date the age of the business", async () => {
+    const s = await go("tolland", 48245, bent("reader", (o) => {
+      o.claims_reports?.forEach((r: any) => (r.fields = r.fields.filter((f: any) => !f.key.startsWith("period"))));
+      o.account?.unshift({ key: "years_in_business", value: "2026", quote: "2026", page: 1, doubt: null });
+    }));
+    expect(s.file!.missing).toEqual([]);
+    expect(val(s.file!, "account.years_in_business")).toBe(44);
   });
 });

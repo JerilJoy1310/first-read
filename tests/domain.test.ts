@@ -2,13 +2,13 @@ import { describe, expect, it } from "vitest";
 import { mayDecide } from "../lib/domain/authority";
 import { locate, numbersIn, supports, verify, type DocText } from "../lib/domain/evidence";
 import { FIRST_GUIDE } from "../lib/domain/guide";
-import { bareName, parseDate, parseNumber, parseValue, parseYesNo, stateCode } from "../lib/domain/parse";
+import { bareName, calm, dayWithoutYear, nextDay, parseDate, parseNumber, parseValue, parseYesNo, plausible, stateCode } from "../lib/domain/parse";
 import { person } from "../lib/domain/people";
 import { chain, firstBreak } from "../lib/domain/record";
 import { decideLane, findMissing, runChecks } from "../lib/domain/rules";
 import { totals } from "../lib/domain/file";
 import type { Fact, FileDoc } from "../lib/domain/types";
-import { splitAddress } from "../lib/documents/sheet";
+import { applySheetMap, splitAddress } from "../lib/documents/sheet";
 
 const doc: DocText = { id: "d1", name: "Test.pdf", media: "pdf", pages: [{ n: 1, text: "Annual gross receipts\n$31,500,000\nYear built 1998\nCover needed from March 1", scanned: false }, { n: 2, text: "Total  insured\nvalue  $18.4 million, effective 03/01/2027", scanned: false }] };
 
@@ -29,8 +29,40 @@ describe("reading values", () => {
     expect(["Pennsylvania", "pa", "N.C.", "Ohio"].map(stateCode)).toEqual(["PA", "PA", "NC", "OH"]);
     expect(stateCode("Ontario")).toBeNull();
   });
+  it("works out the year when a broker gives only the day", () => {
+    const start = (s: string, received = "2026-12-31") => {
+      const d = dayWithoutYear(s);
+      return d && nextDay(d, received);
+    };
+    expect(start("Start date is February 20")).toBe("2027-02-20");
+    expect(start("eff 2/20")).toBe("2027-02-20");
+    expect(start("from the 15th of March")).toBe("2027-03-15");
+    expect(start("we need cover from December 15")).toBe("2026-12-15"); // two weeks ago, not next winter
+    expect(start("February 15, 2027")).toBeNull(); // has a year, so nothing to work out
+    expect(start("Building 2, 14 employees")).toBeNull();
+  });
+  it("throws out a value that cannot be right", () => {
+    expect(plausible("years_in_business", "number", 2026, 2026)).toBe(false);
+    expect(plausible("year_built", "year", 1994, 2026)).toBe(true);
+    expect(plausible("alcohol_share", "percent", 140, 2026)).toBe(false);
+  });
+  it("puts typed capitals into ordinary letters and leaves the rest alone", () => {
+    expect(calm("NORTHGATE CASUALTY COMPANY", "name")).toBe("Northgate Casualty Company");
+    expect(calm("2525 W 12TH ST", "name")).toBe("2525 W 12th St");
+    expect(calm("FRYER LINE 1 OIL LINE LEAK IGNITED", "sentence")).toBe("Fryer line 1 oil line leak ignited");
+    expect([calm("AE", "sentence"), calm("1M/2M", "sentence"), calm("Benning Hotels Group, LLC", "name")]).toEqual(["AE", "1M/2M", "Benning Hotels Group, LLC"]);
+  });
   it("splits a one-line address", () => {
-    expect(splitAddress("2901 S Lynhurst Dr, Indianapolis, IN 46241").map((x) => x.value)).toEqual(["2901 S Lynhurst Dr", "Indianapolis", "IN", "46241"]);
+    const parts = (s: string) => splitAddress(s).map((x) => x.value);
+    expect(parts("2901 S Lynhurst Dr, Indianapolis, IN 46241")).toEqual(["2901 S Lynhurst Dr", "Indianapolis", "IN", "46241"]);
+    expect(parts("12 Main St\nSpringfield, Ohio 45501")).toEqual(["12 Main St", "Springfield", "OH", "45501"]);
+    expect(parts("12 Main St, Suite 4, New York, New York 10001-1234")).toEqual(["12 Main St, Suite 4", "New York", "NY", "10001"]);
+    expect(parts("100 Ohio Street, Toledo")).toEqual(["100 Ohio Street, Toledo"]);
+  });
+  it("splits an address whatever the agent called the column, and does not take a row number for a name", () => {
+    const sheet: DocText = { id: "d2", name: "Values.xlsx", media: "sheet", pages: [], sheets: [{ name: "Sheet1", rows: [["No.", "Address", "TIV"], [1, "1840 W Green Dr, High Point, NC 27260", 8_900_000]] }] };
+    const { locations } = applySheetMap(sheet, { sheet: "Sheet1", first_row: 2, last_row: 2, total_row: null, in_thousands: false, columns: [{ column: "A", means: "name" }, { column: "B", means: "address" }, { column: "C", means: "total_value" }] });
+    expect(Object.fromEntries(locations[0].cells.map((c) => [c.key, c.value]))).toEqual({ address: "1840 W Green Dr", city: "High Point", state: "NC", zip: "27260", total_value: 8_900_000 });
   });
   it("matches a business across different legal endings", () => {
     expect(bareName("Kessler Machine Shop, Inc.")).toBe(bareName("KESSLER MACHINE SHOP"));

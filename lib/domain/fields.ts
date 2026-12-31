@@ -23,7 +23,7 @@ export const FIELDS: Field[] = [
   { group: "account", key: "insured_name", label: "Insured", type: "text", hint: "Full legal name of the business to be insured", ask: "the full legal name of the business", policyField: "INSURED_NM" },
   { group: "account", key: "mailing_address", label: "Address", type: "text", hint: "Main or mailing address of the business", ask: "the main address", policyField: "INSURED_ADDR" },
   { group: "account", key: "operations", label: "What they do", type: "text", hint: "What the business does, in the document's words", ask: "a description of what the business does", policyField: "OPS_DESC" },
-  { group: "account", key: "years_in_business", label: "Years in business", type: "number", hint: "Number of years the business has traded", policyField: "YRS_BUS" },
+  { group: "account", key: "years_in_business", label: "Years in business", type: "number", hint: "How many years the business has traded, or the year it was founded. Not the date of the document", policyField: "YRS_BUS" },
   { group: "account", key: "annual_revenue", label: "Annual revenue", type: "money", hint: "Revenue, sales or gross receipts for the last 12 months", ask: "annual revenue", policyField: "GROSS_RECEIPTS" },
   { group: "account", key: "payroll", label: "Annual payroll", type: "money", hint: "Total payroll or wages for the last 12 months", ask: "annual payroll", policyField: "PAYROLL_AMT" },
   { group: "account", key: "employees", label: "Employees", type: "number", hint: "Number of employees", policyField: "EMP_CNT" },
@@ -33,7 +33,7 @@ export const FIELDS: Field[] = [
   { group: "account", key: "property_deductible", label: "Property deductible", type: "money", hint: "Property deductible requested", policyField: "PROP_DED" },
   { group: "account", key: "current_insurer", label: "Current insurer", type: "text", hint: "The insurer the business is with today", policyField: "PRIOR_CARRIER" },
   { group: "account", key: "expiring_premium", label: "Expiring premium", type: "money", hint: "Premium paid today, all lines", policyField: "PRIOR_PREM" },
-  { group: "account", key: "prior_cancellation", label: "Cancelled or refused renewal", type: "yesno", hint: "Whether any insurer cancelled, declined or refused to renew in the last three years. A price increase is not a refusal", ask: "whether any insurer has cancelled or refused to renew in the last three years", policyField: "PRIOR_CANC_IND" },
+  { group: "account", key: "prior_cancellation", label: "Canceled or refused renewal", type: "yesno", hint: "Whether any insurer canceled, declined or refused to renew in the last three years. A price increase is not a refusal", ask: "whether any insurer has canceled or refused to renew in the last three years", policyField: "PRIOR_CANC_IND" },
   { group: "account", key: "reason_for_moving", label: "Why they are moving", type: "text", hint: "Why the business is looking for a new insurer" },
   { group: "account", key: "alcohol_share", label: "Alcohol, share of revenue", type: "percent", hint: "Alcohol sales as a percentage of revenue, only if a document states it" },
   { group: "account", key: "locations_count", label: "Locations, as stated", type: "number", hint: "Number of locations or sites the application says there are. Do not count them yourself" },
@@ -69,8 +69,8 @@ export const FIELDS: Field[] = [
 
   { group: "lossrun", key: "insurer", label: "Insurer", type: "text", hint: "Insurer that issued the claims report" },
   { group: "lossrun", key: "valued_on", label: "Valued on", type: "date", hint: "Date the claims were valued" },
-  { group: "lossrun", key: "period_from", label: "From", type: "date", hint: "First day the report covers" },
-  { group: "lossrun", key: "period_to", label: "To", type: "date", hint: "Last day the report covers" },
+  { group: "lossrun", key: "period_from", label: "From", type: "date", hint: "First day of the earliest policy year the report covers" },
+  { group: "lossrun", key: "period_to", label: "To", type: "date", hint: "Last day of the latest policy year the report covers" },
   { group: "lossrun", key: "total_incurred", label: "Total incurred, as stated", type: "money", hint: "Total incurred printed on the report" },
 ];
 

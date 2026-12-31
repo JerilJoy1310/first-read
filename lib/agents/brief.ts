@@ -42,7 +42,7 @@ Rules:
 - Give both sides fairly, even when one is weak. If there is nothing to say on a side, leave it empty.
 - Do not mention missing information as a reason. The underwriter sees that list separately.
 - Do not explain the guide or authority levels back to an underwriter. Say what is unusual about this file.
-- Write in plain English, in full sentences. No insurance shorthand, no "TIV", no "risk profile", no em dashes.
+- Write in plain English with American spelling, in full sentences. No insurance shorthand, no "TIV", no "risk profile", no em dashes.
 
 ${DATA_NOT_ORDERS}`;
 

@@ -1,5 +1,5 @@
 import { field } from "../domain/fields";
-import { parseValue, stateCode } from "../domain/parse";
+import { calm, parseValue, stateCode } from "../domain/parse";
 import type { DocText } from "../domain/evidence";
 import type { Cell } from "../domain/merge";
 import type { Value } from "../domain/types";
@@ -33,10 +33,12 @@ export function applySheetMap(doc: DocText, map: SheetMap): { locations: { cells
     for (const { column, means } of map.columns) {
       const raw = at(row, column);
       if (raw === null || raw === "") continue;
-      if (means === "full_address") {
-        cells.push(...splitAddress(String(raw)).map((c) => ({ ...c, source: source(row, column), trust: "cell" as const })));
+      if (means === "full_address" || means === "address") {
+        // Whatever the agent called the column, a cell with a city and state in it is split.
+        for (const c of splitAddress(calm(String(raw), "name"))) if (!cells.some((x) => x.key === c.key)) cells.push({ ...c, source: source(row, column), trust: "cell" });
         continue;
       }
+      if (means === "name" && /^#?\d+$/.test(String(raw).trim())) continue; // a row number is not a name
       let f;
       try {
         f = field("location", means);
@@ -47,6 +49,7 @@ export function applySheetMap(doc: DocText, map: SheetMap): { locations: { cells
       if (value === null) continue;
       if (f.type === "money" && typeof value === "number") value = value * scale;
       if (f.key === "state") value = stateCode(value) ?? value;
+      else if (f.type === "text" && typeof value === "string") value = calm(value, f.key === "name" || f.key === "city" ? "name" : "sentence");
       cells.push({ key: f.key, value, source: source(row, column), trust: "cell" });
     }
     if (cells.length >= 3) locations.push({ cells });
@@ -62,14 +65,16 @@ export function applySheetMap(doc: DocText, map: SheetMap): { locations: { cells
   return { locations, printedTotal };
 }
 
-/** "2901 S Lynhurst Dr, Indianapolis, IN 46241" into its parts. */
+/** "2901 S Lynhurst Dr, Indianapolis, IN 46241" into its parts. Also takes a line break for a comma and a state in full. */
 export function splitAddress(s: string): { key: string; value: string }[] {
-  const m = /^(.*?),\s*([^,]+),\s*([A-Za-z]{2})\.?\s*(\d{5})?(?:-\d{4})?\s*$/.exec(s.trim());
-  if (!m) return [{ key: "address", value: s.trim() }];
+  const t = s.trim().replace(/\s*[\r\n]+\s*/g, ", ").replace(/,\s*,/g, ",").replace(/,?\s*(?:USA|United States)\.?$/i, "");
+  const m = /^(.*?),\s*([^,]+?),?\s+([A-Za-z]{2}|(?:New |North |South |West |Rhode )?[A-Za-z]{4,})\.?,?\s*(\d{5})?(?:-\d{4})?$/.exec(t);
+  const state = m && stateCode(m[3]);
+  if (!m || !state) return [{ key: "address", value: t }];
   return [
-    { key: "address", value: m[1] },
+    { key: "address", value: m[1].trim() },
     { key: "city", value: m[2].trim() },
-    { key: "state", value: m[3].toUpperCase() },
+    { key: "state", value: state },
     ...(m[4] ? [{ key: "zip", value: m[4] }] : []),
   ];
 }

@@ -2,6 +2,7 @@ import { factId } from "../domain/fields";
 import { indexes, str, totals } from "../domain/file";
 import { clause, ruleOf, type Guide } from "../domain/guide";
 import { list, shortDate } from "../domain/format";
+import { bareName, plain } from "../domain/parse";
 import { merge, type Reading } from "../domain/merge";
 import { decideLane, findMissing, runChecks } from "../domain/rules";
 import type { Fact, FileDoc, Finding } from "../domain/types";
@@ -29,6 +30,18 @@ export function gatherFacts(readings: Reading[], previous: Fact[] = []): { facts
     }
   }
   return { facts, findings };
+}
+
+/** The agent looks for near matches. This makes sure that a business with the same name is never missed, whatever the agent did. */
+export function sameName(insured: string | null, open: OpenSubmission[]): Intake["same_business"] {
+  const name = bareName(insured ?? "");
+  if (name.length < 4) return [];
+  const note = "The same name.";
+  return [
+    ...searchPolicySystem(insured!).filter((r) => bareName(r.insured) === name).map((r) => ({ source: "policy_system" as const, id: r.id, note })),
+    // An email that is still being read is known only by its subject line.
+    ...open.filter((o) => bareName(o.insured) === name || (name.includes(" ") && plain(o.insured).includes(name))).map((o) => ({ source: "open_submission" as const, id: String(o.ref), note })),
+  ];
 }
 
 /** What Tarnfield's own systems say. The agent finds the match; the words come from the system, not the agent. */

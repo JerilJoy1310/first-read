@@ -11,7 +11,7 @@ export default async function Door() {
       <div>
         <span className="brand" style={{ fontSize: 22 }}>First Read</span>
         <h1>Agents do the first read. A person makes every decision.</h1>
-        <p className="lead">Tarnfield&rsquo;s submission desk. A broker&rsquo;s email becomes a prepared file in about a minute, with the source of every fact one click away.</p>
+        <p className="lead">Tarnfield&rsquo;s submission desk. A broker&rsquo;s email becomes a prepared file in under a minute, with the source of every fact one click away.</p>
         <ul className="legend">
           <li>
             <span><span className="agent-mark">Year built 1998</span></span>

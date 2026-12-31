@@ -41,7 +41,7 @@ export function nextStep(s: Submission, guide: Guide): string {
       if (t.lane === "no") return `Outside the guide. ${t.because}`;
       if (t.lane === "refer") return `Needs ${atLevel(t.level).title === "Chief Underwriting Officer" ? "the Chief Underwriting Officer" : `a ${atLevel(t.level).title.toLowerCase()}`}. ${t.because}`;
       if (t.lane === "decide") return f?.recommendation?.headline ?? "Complete and inside the guide.";
-      return `Passed on with questions open. ${t.because}`;
+      return `Passed on before everything was answered. ${t.because}`;
     }
   }
 }

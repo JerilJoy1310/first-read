@@ -85,7 +85,7 @@ export const FIRST_GUIDE: Guide = {
     { id: "C1", section: "Claims record", title: "Number of claims", outcome: "refer", on: true, params: { count: 4 }, text: "Refer {count} or more claims in five years." },
     { id: "C2", section: "Claims record", title: "Large claim", outcome: "refer", on: true, params: { amount: 250_000 }, text: "Refer any single claim over {amount} in five years." },
     { id: "C3", section: "Claims record", title: "Fires", outcome: "decline", on: true, params: { count: 2 }, text: "Decline {count} or more fire claims in five years." },
-    { id: "C4", section: "Claims record", title: "Cancelled before", outcome: "refer", on: true, params: {}, text: "Refer a business that another insurer cancelled or refused to renew in the last three years." },
+    { id: "C4", section: "Claims record", title: "Canceled before", outcome: "refer", on: true, params: {}, text: "Refer a business that another insurer canceled or refused to renew in the last three years." },
   ],
   classes: [
     { code: "printing", name: "Commercial printing", covers: "Offset, digital and packaging printers, binderies", appetite: "write" },
