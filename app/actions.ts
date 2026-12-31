@@ -55,6 +55,13 @@ export async function signIn(personId: string): Promise<Result> {
   redirect(home(p));
 }
 
+/** Back to the front door. The desk is kept, so whoever signs in next finds it as it was. */
+export async function signOut(): Promise<void> {
+  const c = await readCookie();
+  if (c) await writeCookie({ ws: c.ws, person: null });
+  redirect("/");
+}
+
 export async function resetDesk(): Promise<Result> {
   const c = await readCookie();
   if (!c) return { ok: false, error: "There is nothing to reset yet." };

@@ -1,12 +1,12 @@
 "use client";
 import { createContext, useCallback, useContext, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
 import type { Result } from "@/app/actions";
 import type { ChainedEvent } from "@/lib/domain/record";
 import type { DocText } from "@/lib/domain/evidence";
 import type { Permission } from "@/lib/domain/authority";
 import type { Guide } from "@/lib/domain/guide";
 import type { DocKind } from "@/lib/domain/merge";
+import { working } from "@/lib/working";
 import type { Decision, FileDoc, Lane, Person, Source, State } from "@/lib/domain/types";
 
 export interface DocView {
@@ -17,6 +17,8 @@ export interface DocView {
   size: number;
   pages: number;
   scanned: boolean;
+  /** The first characters of the file's fingerprint. */
+  print: string;
   sheets?: DocText["sheets"];
   text?: string;
 }
@@ -39,6 +41,8 @@ export interface FileView {
   guide: Guide;
   guideNow: number;
   person: Person;
+  /** Changes whenever anything on this file does. */
+  stamp: string;
   may: Record<Decision, Permission>;
   emails: Record<"quote" | "decline", { subject: string; body: string }>;
   reply: { body: string; files: string[] } | null;
@@ -50,25 +54,24 @@ interface Ctx {
   show: (s: Source | null) => void;
   viewerOpen: boolean;
   setViewerOpen: (b: boolean) => void;
-  /** Run a server action, refresh the page, and hand back any error to show next to the control. */
+  /** Run a server action, which also brings the page up to date, and hand back any error to show next to the control. */
   act: (fn: () => Promise<Result>) => Promise<string>;
 }
 const C = createContext<Ctx | null>(null);
 export const useFile = () => useContext(C)!;
 
 export function FileProvider({ value, children }: { value: FileView; children: React.ReactNode }) {
-  const router = useRouter();
   const [shown, setShown] = useState<Source | null>(null);
   const [viewerOpen, setViewerOpen] = useState(false);
   const show = useCallback((s: Source | null) => {
     setShown(s ? { ...s } : null);
     if (s) setViewerOpen(true);
   }, []);
+  // The action's own answer carries the new page, so nothing is asked for twice.
   const act = useCallback(async (fn: () => Promise<Result>) => {
-    const r = await fn();
-    router.refresh();
+    const r = await working(fn());
     return r.ok ? "" : r.error;
-  }, [router]);
+  }, []);
   const ctx = useMemo(() => ({ v: value, shown, show, viewerOpen, setViewerOpen, act }), [value, shown, show, viewerOpen, act]);
   return <C.Provider value={ctx}>{children}</C.Provider>;
 }

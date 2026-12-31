@@ -1125,7 +1125,7 @@
     "gl_limits": "$1,000,000 each occurrence / $2,000,000 aggregate",
     "property_deductible": 25000,
     "current_insurer": "Keystone and Harbor",
-    "expiring_premium": 318000,
+    "expiring_premium": 304000,
     "prior_cancellation": "no",
     "reason_for_moving": "Looking for better terms",
     "locations_count": 2,
@@ -1181,10 +1181,10 @@
      "period_to": "2027-01-25",
      "policy": "KH-PKG-61822",
      "premium": [
-      261000,
-      279000,
-      298000,
-      318000
+      254000,
+      269000,
+      286000,
+      304000
      ],
      "claims": [
       {

@@ -2,6 +2,7 @@ import "server-only";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { deskStamp, fileStamp } from "./db/store";
 import { person } from "./domain/people";
 import type { Person } from "./domain/types";
 import { workspaceExists } from "./workspace";
@@ -56,11 +57,16 @@ export async function getSession(): Promise<Session | null> {
   return c && p ? { ws: c.ws, person: p } : null;
 }
 
-/** For pages: no session, or a desk that has been cleared away, goes back to the front door. */
-export async function needSession(): Promise<Session> {
+/**
+ * For pages: no session, or a desk that has been cleared away, goes back to the front door.
+ * The stamp is read before the page's own data, so anything that changes in between shows up as a difference.
+ */
+export async function needSession(ref?: number): Promise<Session & { stamp: string }> {
   const s = await getSession();
-  if (!s || !(await workspaceExists(s.ws))) redirect("/");
-  return s;
+  if (!s) redirect("/");
+  const [there, stamp] = await Promise.all([workspaceExists(s.ws), ref ? fileStamp(s.ws, ref) : deskStamp(s.ws)]);
+  if (!there) redirect("/");
+  return { ...s, stamp };
 }
 
 export const home = (p: Person) => ({ assistant: "/desk", underwriter: "/desk", cuo: "/overview", operations: "/overview", compliance: "/records" })[p.role];

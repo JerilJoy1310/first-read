@@ -1,15 +1,19 @@
 "use client";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { resetDesk, signIn } from "@/app/actions";
+import { resetDesk, signIn, signOut } from "@/app/actions";
 import { PEOPLE } from "@/lib/domain/people";
+import { useWorking } from "@/lib/working";
 
-/** Switch person, or start again with a fresh desk. In production this is just your name and a sign-out. */
+/** Switch person, sign out, or start again with a fresh desk. In production this is just your name and a sign-out. */
 export function WhoMenu({ current }: { current: string }) {
   const [open, setOpen] = useState(false);
   const [busy, start] = useTransition();
+  const [next, setNext] = useState(current);
   const [error, setError] = useState("");
   const box = useRef<HTMLDivElement>(null);
-  const me = PEOPLE.find((p) => p.id === current)!;
+  useWorking(busy);
+  // The name changes the moment it is chosen. The page follows.
+  const me = PEOPLE.find((p) => p.id === (busy ? next : current))!;
 
   useEffect(() => {
     if (!open) return;
@@ -24,6 +28,19 @@ export function WhoMenu({ current }: { current: string }) {
     };
   }, [open]);
 
+  const go = (fn: () => Promise<{ ok: boolean; error?: string } | void>, who = current) => {
+    setNext(who);
+    setError("");
+    setOpen(false);
+    start(async () => {
+      const r = await fn();
+      if (r && !r.ok) {
+        setError(r.error ?? "");
+        setOpen(true);
+      }
+    });
+  };
+
   return (
     <div className="who" ref={box}>
       <button onClick={() => setOpen(!open)} aria-expanded={open} aria-haspopup="true">
@@ -34,19 +51,18 @@ export function WhoMenu({ current }: { current: string }) {
         <svg width="10" height="6" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.6" /></svg>
       </button>
       {open && (
-        <div className="menu" aria-label="Change person">
+        <div className="menu">
+          <p className="small quiet lead-in">Change person</p>
           {PEOPLE.map((p) => (
-            <button key={p.id} aria-current={p.id === current} disabled={busy} onClick={() => start(async () => { const r = await signIn(p.id); if (r && !r.ok) setError(r.error); setOpen(false); })}>
+            <button key={p.id} aria-current={p.id === current} onClick={() => go(() => signIn(p.id), p.id)}>
               <strong>{p.name}</strong>
               <span className="quiet small" style={{ display: "block" }}>{p.title}</span>
             </button>
           ))}
-          <div className="foot small quiet">
-            This desk is your own copy.{" "}
-            <button className="link" style={{ width: "auto", display: "inline", border: 0, padding: 0 }} disabled={busy} onClick={() => start(async () => { const r = await resetDesk(); if (!r.ok) setError(r.error); setOpen(false); })}>
-              Start it again from fresh
-            </button>
-            {error && <p className="error" style={{ marginTop: 8 }}>{error}</p>}
+          <div className="foot">
+            <button onClick={() => go(signOut)}><strong className="by-person">Sign out</strong></button>
+            <button onClick={() => go(resetDesk)}><strong className="by-person">Start again with a fresh desk</strong><span className="quiet small" style={{ display: "block" }}>This desk is your own copy</span></button>
+            {error && <p className="error small">{error}</p>}
           </div>
         </div>
       )}

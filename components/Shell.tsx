@@ -1,6 +1,8 @@
-import Link from "next/link";
 import type { Person } from "@/lib/domain/types";
+import { BusyBar } from "./BusyBar";
+import { Go } from "./Go";
 import { NavLink } from "./NavLink";
+import { Warm } from "./Warm";
 import { WhoMenu } from "./WhoMenu";
 
 const LINKS: { href: string; label: string; for: Person["role"][] }[] = [
@@ -16,14 +18,16 @@ export function Shell({ person, children }: { person: Person; children: React.Re
   return (
     <>
       <header className="bar no-print">
-        <Link href="/desk" className="brand">First Read</Link>
+        <Go href="/desk" className="brand">First Read</Go>
         <nav aria-label="Main">
           {LINKS.filter((l) => l.for.includes(person.role)).map((l) => (
             <NavLink key={l.href} href={l.href}>{l.label}</NavLink>
           ))}
         </nav>
         <WhoMenu current={person.id} />
+        <BusyBar />
       </header>
+      <Warm />
       <main>{children}</main>
     </>
   );

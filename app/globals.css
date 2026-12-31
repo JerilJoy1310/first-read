@@ -77,8 +77,21 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .menu { position: absolute; right: 0; top: calc(100% + 8px); width: 312px; background: var(--paper); border: 1px solid var(--rule-strong); box-shadow: 0 10px 28px rgb(27 40 49 / 0.16); z-index: 40; }
 .menu button { width: 100%; text-align: left; border: 0; border-bottom: 1px solid var(--rule); background: none; padding: 10px 14px; cursor: pointer; display: block; }
 .menu button:hover { background: var(--wash); }
+.menu button:active { background: var(--pen-soft); }
 .menu button[aria-current="true"] { background: var(--pen-soft); }
-.menu .foot { padding: 10px 14px; }
+.menu .lead-in { padding: 9px 14px 7px; border-bottom: 1px solid var(--rule); }
+.menu .foot { border-top: 1px solid var(--rule-strong); margin-top: -1px; }
+.menu .foot button:last-of-type { border-bottom: 0; }
+
+/* A click is answered at once: the line is drawn while the server is at work. */
+.busy-bar { position: absolute; left: 0; right: 0; bottom: -2px; height: 3px; background: var(--pen); transform-origin: left; transform: scaleX(0); opacity: 0; pointer-events: none; }
+.busy-bar.on { opacity: 1; transform: scaleX(0.92); transition: transform 2.4s cubic-bezier(0.08, 0.82, 0.17, 1); }
+.skeleton { height: 13px; margin: 5px 0; border-radius: 2px; background: var(--rule); }
+.skeleton.head { width: 280px; height: 30px; margin: 6px 0 40px; }
+.ruled { display: grid; grid-template-columns: 1fr 2fr; gap: 20px; padding: 16px 20px; border-bottom: 1px solid var(--rule); }
+.ruled:last-child { border-bottom: 0; }
+[aria-busy="true"] > .page-head, [aria-busy="true"] > .sheet, .file[aria-busy="true"], .doc-page[aria-busy="true"] { animation: arrive 0.2s 0.12s backwards; }
+@keyframes arrive { from { opacity: 0; } }
 
 /* ---- Page frame ---- */
 .page { max-width: 1240px; margin: 0 auto; padding: 28px 24px 80px; }
@@ -96,6 +109,7 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .btn.primary { background: var(--pen); border-color: var(--pen); color: #fff; }
 .btn.primary:hover { background: var(--pen-dark); border-color: var(--pen-dark); }
 .btn.small { min-height: 30px; padding: 3px 11px; font-size: 13.5px; }
+.btn:active { transform: translateY(1px); }
 .btn:disabled { opacity: 0.5; cursor: not-allowed; }
 .link { border: 0; background: none; padding: 0; cursor: pointer; color: var(--pen); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
 .link:hover { text-decoration-thickness: 2px; }

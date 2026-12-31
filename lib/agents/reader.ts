@@ -183,6 +183,7 @@ export function cells(doc: DocText, group: Group, items: Raw[], received: string
     if (bare && x.key === "effective_date") value = nextDay(bare, received);
     else if (bare) doubt = "The document does not give the year.";
     if (value === null) continue;
+    if (x.key === "effective_date" && String(value) <= received.slice(0, 10) && !startsThen(doc, x)) continue;
     if (x.key === "state") value = stateCode(value) ?? value;
 
     let v = verify(doc, type, { value, quote: x.quote, page: x.page });
@@ -208,6 +209,12 @@ export function cells(doc: DocText, group: Group, items: Raw[], received: string
     out.push({ key: x.key, value, source: v.source, trust: v.trust, doubt: doubt ?? v.doubt });
   }
   return out;
+}
+
+/** A date that had passed before the email arrived is the paper's own date ("values as of"), unless the words by it say that cover starts then. */
+function startsThen(doc: DocText, x: Raw): boolean {
+  const text = doc.pages.find((p) => p.n === x.page)?.text ?? "", at = text.indexOf(x.quote);
+  return /effective|start|incept|begin|renew|cover|from/i.test(at < 0 ? x.quote : text.slice(Math.max(0, at - 60), at) + x.quote);
 }
 
 /** A street field that holds the whole address still tells us the city, state and zip. */

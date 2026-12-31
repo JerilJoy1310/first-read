@@ -220,8 +220,11 @@ async function copyTemplate(ws: string): Promise<void> {
   });
 }
 
+/** Is this desk still there? Also notes that it is in use, at most once an hour, so that it is not cleaned up. */
 export async function workspaceExists(id: string): Promise<boolean> {
-  return (await query("update first_read.workspaces set seen_at = now() where id = $1 and ready returning id", [id])).length > 0;
+  const [w] = await query<{ stale: boolean }>("select seen_at < now() - interval '1 hour' as stale from first_read.workspaces where id = $1 and ready", [id]);
+  if (w?.stale) await query("update first_read.workspaces set seen_at = now() where id = $1", [id]);
+  return Boolean(w);
 }
 
 /** The next free submission number in a workspace. */

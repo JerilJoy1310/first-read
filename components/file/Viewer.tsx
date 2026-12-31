@@ -4,6 +4,11 @@ import { findRange } from "@/lib/domain/find";
 import { KIND_NAME } from "@/lib/domain/merge";
 import type { Source } from "@/lib/domain/types";
 import { useFile, type DocView } from "./context";
+import { openPdf, type PdfDoc } from "./pdf";
+
+/** The address changes with the content, so the browser can keep what it has already fetched. */
+const address = (ref: number, d: DocView) => `/api/doc/${ref}/${d.id}?v=${d.print}`;
+const isPdf = (d: DocView) => !d.sheets && d.text === undefined && !d.mediaType.startsWith("image/");
 
 /** The broker's own papers, always beside the file, with the words behind any fact marked in yellow. */
 export function Viewer() {
@@ -23,6 +28,17 @@ export function Viewer() {
     return () => document.removeEventListener("keydown", esc);
   }, [viewerOpen, setViewerOpen]);
 
+  // The rest of the papers, fetched while the first is being read.
+  useEffect(() => {
+    const t = setTimeout(() => {
+      for (const d of v.docs) {
+        if (isPdf(d)) void openPdf(address(v.ref, d)).catch(() => {});
+        else if (d.mediaType.startsWith("image/")) new Image().src = address(v.ref, d);
+      }
+    }, 700);
+    return () => clearTimeout(t);
+  }, [v.ref, v.docs]);
+
   if (!doc) return null;
   const mark = shown?.doc === doc.id ? shown : null;
   return (
@@ -37,7 +53,7 @@ export function Viewer() {
         ))}
       </div>
       <div className="canvas" key={doc.id}>
-        {doc.sheets ? <Sheet doc={doc} mark={mark} /> : doc.text !== undefined ? <Text text={doc.text} mark={mark} /> : doc.mediaType.startsWith("image/") ? <Picture url={`/api/doc/${v.ref}/${doc.id}`} mark={mark} name={doc.name} /> : <Pdf url={`/api/doc/${v.ref}/${doc.id}`} mark={mark} scanned={doc.scanned} />}
+        {doc.sheets ? <Sheet doc={doc} mark={mark} /> : doc.text !== undefined ? <Text text={doc.text} mark={mark} /> : doc.mediaType.startsWith("image/") ? <Picture url={address(v.ref, doc)} mark={mark} name={doc.name} /> : <Pdf url={address(v.ref, doc)} mark={mark} scanned={doc.scanned} />}
       </div>
       {mark && (mark.quote || mark.cell) && (
         <p className="said" role="status">
@@ -108,24 +124,15 @@ function Picture({ url, mark, name }: { url: string; mark: Source | null; name: 
 }
 
 type Rect = { left: number; top: number; width: number; height: number };
-type PdfDoc = import("pdfjs-dist").PDFDocumentProxy;
 
 function Pdf({ url, mark, scanned }: { url: string; mark: Source | null; scanned: boolean }) {
   const [pdf, setPdf] = useState<PdfDoc | null>(null);
   const [error, setError] = useState(false);
   useEffect(() => {
     let live = true;
-    let task: import("pdfjs-dist").PDFDocumentLoadingTask | null = null;
-    (async () => {
-      const lib = await import("pdfjs-dist");
-      lib.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
-      task = lib.getDocument({ url });
-      const p = await task.promise;
-      if (live) setPdf(p);
-    })().catch(() => live && setError(true));
+    openPdf(url).then((d) => live && setPdf(d), () => live && setError(true));
     return () => {
       live = false;
-      void task?.destroy();
     };
   }, [url]);
   if (error) return <p className="text-page">This document could not be shown here. <a href={url} target="_blank" rel="noreferrer">Open it in a new tab</a>.</p>;

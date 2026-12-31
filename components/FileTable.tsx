@@ -1,7 +1,7 @@
-import Link from "next/link";
 import { money, shortDate, waiting } from "@/lib/domain/format";
 import type { Guide } from "@/lib/domain/guide";
 import { personName } from "@/lib/domain/people";
+import { Go } from "./Go";
 import { nextStep } from "@/lib/desk-view";
 import type { DecisionRow, Submission } from "@/lib/db/store";
 
@@ -29,7 +29,7 @@ export function FileTable({ items, guide, decisions }: { items: Submission[]; gu
             return (
               <tr key={s.ref}>
                 <td>
-                  <Link className="title" href={`/file/${s.ref}`}>{s.insured ?? s.subject}</Link>
+                  <Go className="title" href={`/file/${s.ref}`}>{s.insured ?? s.subject}</Go>
                   <div className="small quiet">{s.broker}, {s.ref}</div>
                 </td>
                 <td className="next">

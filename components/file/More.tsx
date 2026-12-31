@@ -1,10 +1,11 @@
 "use client";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { clock, plural } from "@/lib/domain/format";
 import { person, personName } from "@/lib/domain/people";
 import type { Source } from "@/lib/domain/types";
+import { working } from "@/lib/working";
+import { Go } from "../Go";
 import { useFile } from "./context";
 import { sourceName, Src } from "./Value";
 
@@ -51,7 +52,7 @@ export function BrokerReplies() {
         form.set("body", body);
         if (sampleFiles) form.set("withSampleFiles", "yes");
         for (const f of files.current?.files ?? []) form.append("files", f);
-        const res = await fetch(`/api/file/${v.ref}/reply`, { method: "POST", body: form }).catch(() => null);
+        const res = await working(fetch(`/api/file/${v.ref}/reply`, { method: "POST", body: form })).catch(() => null);
         const j = await res?.json().catch(() => null);
         if (!res?.ok) setError(j?.error ?? "That did not go through. Try again.");
         else router.refresh();
@@ -89,7 +90,7 @@ export function Ask() {
         e.preventDefault();
         setBusy(true);
         setError("");
-        const res = await fetch(`/api/file/${v.ref}/ask`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ question: q }) }).catch(() => null);
+        const res = await working(fetch(`/api/file/${v.ref}/ask`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ question: q }) })).catch(() => null);
         const j = await res?.json().catch(() => null);
         if (!res?.ok) setError(j?.error ?? "The agent could not answer just now. Try again in a moment.");
         else {
@@ -152,7 +153,7 @@ export function Trail() {
     <section className="sheet" id="record">
       <header>
         <h2>Record</h2>
-        <p><Link className="link" href={`/file/${v.ref}/record`}>Open the full record</Link></p>
+        <p><Go className="link" href={`/file/${v.ref}/record`}>Open the full record</Go></p>
       </header>
       <ul className="trail">
         {v.events.map((e) => (

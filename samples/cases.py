@@ -385,7 +385,7 @@ Carrow Partners""",
                  years_in_business=27, annual_revenue=48600000, payroll=12100000, employees=241,
                  effective_date="2027-01-25", lines_requested="Property and general liability",
                  gl_limits="$1,000,000 each occurrence / $2,000,000 aggregate", property_deductible=25000,
-                 current_insurer="Keystone and Harbor", expiring_premium=318000, prior_cancellation="no",
+                 current_insurer="Keystone and Harbor", expiring_premium=304000, prior_cancellation="no",
                  reason_for_moving="Looking for better terms", locations_count=2, total_value_stated=27500000),
     app_extra=[("Food production", [
         ("Cooking processes", "Continuous fryers (3 lines), ovens (2 lines)"),
@@ -397,7 +397,7 @@ Carrow Partners""",
         loc("Muncie", "1900 S Hoyt Ave", "Muncie", "IN", "47302", "Baking and warehouse", "Non-combustible", 2005, 2005, 50000, 1, "yes", 4300000, 2200000, 1100000),
     ],
     lossruns=[
-        dict(insurer="Keystone and Harbor", valued_on="2026-12-10", period_from="2023-01-25", period_to="2027-01-25", policy="KH-PKG-61822", premium=[261000, 279000, 298000, 318000], claims=[
+        dict(insurer="Keystone and Harbor", valued_on="2026-12-10", period_from="2023-01-25", period_to="2027-01-25", policy="KH-PKG-61822", premium=[254000, 269000, 286000, 304000], claims=[
             claim("2024-03-14", "Property", "fire", "Fryer line 2, oil overheated, hood and controls damaged, Fort Wayne", 96400, 0, "Closed"),
             claim("2025-02-20", "General liability", "slip and fall", "Contractor slipped on wet floor, Fort Wayne", 21300, 0, "Closed"),
         ], file=2),

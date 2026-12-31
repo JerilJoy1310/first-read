@@ -1,11 +1,11 @@
 "use client";
-import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { publishGuideAction } from "@/app/actions";
 import { fieldsOf } from "@/lib/domain/fields";
 import { list, longDate, money, plural } from "@/lib/domain/format";
 import { paramText, PARAM_LABEL, type Guide, type Rule } from "@/lib/domain/guide";
 import { personName } from "@/lib/domain/people";
+import { working } from "@/lib/working";
 import type { Lane } from "@/lib/domain/types";
 
 interface Effect {
@@ -19,7 +19,6 @@ const SECTIONS: Rule["section"][] = ["Business", "Property", "General liability"
 const OUT = { decline: "Decline", refer: "Refer", ask: "Ask" } as const;
 
 export function GuideEditor({ guide, version, canEdit, history }: { guide: Guide; version: number; canEdit: boolean; history: { version: number; note: string; author: string; at: string }[] }) {
-  const router = useRouter();
   const [draft, setDraft] = useState(guide);
   const [effects, setEffects] = useState<{ effects: Effect[]; tested: number } | null>(null);
   const [error, setError] = useState("");
@@ -147,9 +146,9 @@ export function GuideEditor({ guide, version, canEdit, history }: { guide: Guide
                 </>
               )}
               {changed && (
-                <form className="stack" onSubmit={async (e) => { e.preventDefault(); setBusy(true); const r = await publishGuideAction(draft, note); if (r.ok) router.refresh(); else setError(r.error); setBusy(false); }}>
+                <form className="stack" onSubmit={async (e) => { e.preventDefault(); setBusy(true); const r = await working(publishGuideAction(draft, note)); if (!r.ok) setError(r.error); setBusy(false); }}>
                   <label className="field"><span>Why is it changing?</span><textarea rows={2} minLength={10} required value={note} onChange={(e) => setNote(e.target.value)} /></label>
-                  <div className="row"><button className="btn primary" disabled={busy || Boolean(error)}>Publish version {version + 1}</button><button type="button" className="link" onClick={() => setDraft(guide)}>Undo changes</button></div>
+                  <div className="row"><button className="btn primary" disabled={busy || Boolean(error)}>{busy ? "Publishing" : `Publish version ${version + 1}`}</button><button type="button" className="link" onClick={() => setDraft(guide)}>Undo changes</button></div>
                   <p className="small quiet">Decisions already made keep the version they were made under.</p>
                 </form>
               )}

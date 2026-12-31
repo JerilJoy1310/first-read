@@ -9,6 +9,7 @@ import { score } from "../lib/evaluate";
 import { deliver, deliverReply, prepare } from "../lib/pipeline";
 import { brokerOf, sample, SAMPLES, sampleEmail, sampleReply } from "../lib/samples";
 import { buildTemplate, createWorkspace, resetWorkspace, setupStatus, TEMPLATE } from "../lib/workspace";
+import { cells } from "../lib/agents/reader";
 import { calls, fakeAgents } from "./fake-agents";
 
 /** The whole path, from email to sealed decision, with the models replaced by a stand-in. */
@@ -268,6 +269,14 @@ describe("mistakes the models really made", () => {
     expect(val(s.file!, "account.effective_date")).toBe("2027-02-12");
     expect(s.file!.findings.filter((f) => f.kind === "conflict")).toEqual([]);
     expect(s.lane).toBe("decide");
+  });
+
+  it("taking the date on a schedule of values for the day cover starts", () => {
+    const page = (text: string) => ({ id: "d1", name: "Schedule.xlsx", media: "sheet" as const, pages: [{ n: 1, text, scanned: false }] });
+    const read = (text: string, quote: string, value: string) => cells(page(text), "account", [{ key: "effective_date", value, quote, page: 1, problem: "none" }], `${TODAY}T14:00:00Z`).map((c) => c.value);
+    expect(read("A2: Schedule of insured values as of 12/15/2026 - all amounts $000s", "12/15/2026", "2026-12-15")).toEqual([]);
+    expect(read("Proposed effective date: 12/15/2026", "12/15/2026", "2026-12-15")).toEqual(["2026-12-15"]); // late, but it is what the form says
+    expect(read("Values at April 1, 2027", "April 1, 2027", "2027-04-01")).toEqual(["2027-04-01"]);
   });
 
   it("not searching our systems before saying a business is new", async () => {

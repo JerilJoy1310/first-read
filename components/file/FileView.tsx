@@ -4,6 +4,7 @@ import { closeOtherAction } from "@/app/actions";
 import { money, plural, shortDate } from "@/lib/domain/format";
 import { num, str } from "@/lib/domain/file";
 import { personName } from "@/lib/domain/people";
+import { Live } from "../Live";
 import { Brief } from "./Brief";
 import { Findings, GuideChecks } from "./Checks";
 import { FileProvider, useFile, type FileView as View } from "./context";
@@ -20,6 +21,7 @@ export function FileView({ view }: { view: View }) {
         <div className="file-main">{view.file.kind === "other" ? <Other /> : <Submission />}</div>
         <Viewer />
       </div>
+      {!view.rewriting && <Live stamp={view.stamp} file={view.ref} />}
     </FileProvider>
   );
 }

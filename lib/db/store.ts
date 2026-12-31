@@ -104,11 +104,30 @@ export async function listSubmissions(ws: string): Promise<Submission[]> {
 export async function getSubmission(ws: string, ref: number, q: Q = query): Promise<Submission | null> {
   return (await q<Submission>("select * from first_read.submissions where ws = $1 and ref = $2", [ws, ref]))[0] ?? null;
 }
+/** Changes whenever anything on the desk does. */
+export async function deskStamp(ws: string): Promise<string> {
+  const [r] = await query<{ stamp: string }>(
+    `select coalesce(string_agg(ref || '.' || rev || '.' || state, ' ' order by ref), '') || ' g' || (select coalesce(max(version), 0) from first_read.guides where ws = $1) as stamp
+     from first_read.submissions where ws = $1`, [ws]);
+  return r.stamp;
+}
+/** Changes whenever this file does, including when the agents start or finish work on it. */
+export async function fileStamp(ws: string, ref: number): Promise<string> {
+  const [r] = await query<{ stamp: string }>(
+    `select s.rev || '.' || s.state || ' ' || coalesce((select r.id || '.' || r.state from first_read.runs r where r.ws = s.ws and r.ref = s.ref order by r.started_at desc limit 1), '')
+       || ' e' || (select count(*) from first_read.events e where e.ws = s.ws and e.ref = s.ref) || ' g' || (select coalesce(max(version), 0) from first_read.guides g where g.ws = s.ws) as stamp
+     from first_read.submissions s where s.ws = $1 and s.ref = $2`, [ws, ref]);
+  return r?.stamp ?? "";
+}
 export async function listMessages(ws: string, ref: number): Promise<Message[]> {
   return query<Message>("select * from first_read.messages where ws = $1 and ref = $2 order by at", [ws, ref]);
 }
 export async function listDocs(ws: string, ref: number, q: Q = query): Promise<Doc[]> {
   return q<Doc>("select id, message_id, name, media_type, kind, sha256, size, content, reading, added_at from first_read.documents where ws = $1 and ref = $2 order by added_at, id", [ws, ref]);
+}
+/** The first paper of every file that has one, so the desk can fetch them before a file is opened. */
+export async function firstPapers(ws: string): Promise<{ ref: number; id: string; print: string }[]> {
+  return query("select distinct on (ref) ref, id, left(sha256, 12) as print from first_read.documents where ws = $1 and id like 'd%' and media_type = 'application/pdf' order by ref, id", [ws]);
 }
 export async function getBlob(ws: string, ref: number, docId: string): Promise<{ name: string; media_type: string; data: Uint8Array } | null> {
   const [r] = await query<{ name: string; media_type: string; data: Uint8Array }>(

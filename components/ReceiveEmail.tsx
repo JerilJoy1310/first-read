@@ -1,6 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
+import { working } from "@/lib/working";
 
 interface Sample {
   key: string;
@@ -23,11 +24,12 @@ export function ReceiveEmail({ samples }: { samples: Sample[] }) {
     setBusy(key);
     setError("");
     try {
-      const res = await fetch("/api/emails", { method: "POST", body: form });
+      const res = await working(fetch("/api/emails", { method: "POST", body: form }));
       const j = await res.json().catch(() => ({ error: res.status === 413 ? "The attachments are too large. Keep them under 4 MB in total." : "That did not go through. Try again." }));
       if (!res.ok) throw new Error(j.error);
       dialog.current?.close();
       router.push(`/file/${j.ref}`);
+      router.refresh(); // so that the desk behind it knows about the new file too
     } catch (e) {
       setError(e instanceof Error ? e.message : "That did not go through. Try again.");
       setBusy("");
