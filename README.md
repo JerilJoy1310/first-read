@@ -157,6 +157,7 @@ The latest scores, on twenty submissions whose right answers were written down f
 | Facts made up | 0 |
 | Sent to the right place | 20 of 20: ready, ask, refer, outside the guide, or not a submission |
 | Traps caught | 7 of 7, such as a fire the broker's letter leaves out |
+| When the broker replies | 9 of 9 new facts, and 3 of 3 files moved on to the right place |
 | Time, from email to prepared file | 25 seconds in the middle, 37 at the longest |
 | Model cost | about 4 cents a file |
 
@@ -172,7 +173,9 @@ I would not trust a perfect score on papers I wrote myself, so here is how it go
 
 **With those causes fixed, four more, in the formats brokers really use:** everything in one PDF, everything in one workbook, everything typed into the email, and a forwarded chain. At first sight: 131 of 133 facts, and four of four sent to the right place. In the forwarded chain, the client mentions in passing that the sprinklers marked "yes" on his list go in next summer. The cross-check agent caught it.
 
-Every mistake is now a test, under *mistakes the models really made* in [`tests/pipeline.test.ts`](tests/pipeline.test.ts), and all eight files are part of the twenty above.
+**The broker's reply was wrong at first too.** On the first real run, two of three files moved to the right place. In the third, the broker explained the aircraft parts but left out who buys them. The reply agent called the question unanswered, and the next email asked for all of it again. Now a question is answered once the broker has dealt with its point, the underwriter is told what was left out, and a second email asks only for what is still missing.
+
+Every mistake in reading is now a test, under *mistakes the models really made* in [`tests/pipeline.test.ts`](tests/pipeline.test.ts), and all eight files are part of the twenty above.
 
 Twenty files are enough to catch a bad release. They are not enough to claim a rate. A pilot should start by running a few hundred of Tarnfield's own closed submissions through it and comparing.
 
@@ -201,7 +204,7 @@ What I would do next: run it beside the current process on past files, agree the
 | [`lib/desk.ts`](lib/desk.ts) | Everything a person can do. Each change and its entry in the record are saved together or not at all |
 | [`lib/domain/record.ts`](lib/domain/record.ts), [`db/schema.sql`](db/schema.sql) | The sealed record |
 | [`lib/evaluate.ts`](lib/evaluate.ts) | How the agents are scored |
-| [`tests/`](tests) | 84 tests: the rules, the whole path, authority, the record, crash recovery, and the mistakes real models made |
+| [`tests/`](tests) | 85 tests: the rules, the whole path, authority, the record, crash recovery, and the mistakes real models made |
 
 Next.js on Vercel, Postgres on Supabase, models through the Vercel AI Gateway. Claude Haiku 5.5 reads and Claude Sonnet 5.6 weighs. Both are settings, and the record shows which one worked on each file. Requests go only to providers that do not train on the data or keep it.
 

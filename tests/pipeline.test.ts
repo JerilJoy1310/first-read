@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { query } from "../lib/db";
-import { getSubmission, listDecisions, listEvents, listMessages, listSteps } from "../lib/db/store";
+import { getSubmission, listDecisions, listDocs, listEvents, listMessages, listSteps } from "../lib/db/store";
 import { decide, passOn, sendQuestions, setFact, settle } from "../lib/desk";
 import { get, val } from "../lib/domain/file";
 import { person } from "../lib/domain/people";
@@ -10,6 +10,7 @@ import { deliver, deliverReply, prepare } from "../lib/pipeline";
 import { brokerOf, sample, SAMPLES, sampleEmail, sampleReply } from "../lib/samples";
 import { buildTemplate, createWorkspace, resetWorkspace, runReplies, setupStatus, TEMPLATE } from "../lib/workspace";
 import { readFile } from "node:fs/promises";
+import { askAgent } from "../lib/agents/ask";
 import { cells, readerAgent } from "../lib/agents/reader";
 import { mediaTypeOf, readDocument } from "../lib/documents/parse";
 import { merge } from "../lib/domain/merge";
@@ -128,6 +129,21 @@ describe("the assistant's work", () => {
     expect((await getSubmission(ws, 48209))!.owner).toBe("priya");
     const [r] = await query<{ fields: Record<string, unknown> }>("select fields from first_read.policy_records where ws = $1 and ref = 48209", [ws]);
     expect(r.fields).toMatchObject({ INSURED_NM: "Lakefront Self Storage, Ltd.", LOC_BLDG_AMT_01: 2_900_000 });
+  });
+});
+
+describe("asking about a file", () => {
+  it("shows only words that are really in the documents, and facts that are really on the file", async () => {
+    const docs = await listDocs(ws, 48210), letter = docs.find((d) => /letter/i.test(d.name))!;
+    const quote = "single fryer fire in 2024";
+    const call = (async () => ({
+      output: { answer: "The letter gives one fire \u2014 the older report shows another.", in_file: true, evidence: [{ doc: letter.id, page: 1, quote }, { doc: letter.id, page: 1, quote: "we have never had a fire" }, { doc: "nowhere.pdf", page: 1, quote }], facts: ["claim.2.incurred", "claim.99.incurred"] },
+      model: "stand-in", cost: 0, tokensIn: 0, tokensOut: 0, ms: 0,
+    })) as unknown as Parameters<typeof askAgent>[0];
+    const { output } = await askAgent(call, { question: "How many fires?", file: await file(48210), readings: docs.flatMap((d) => (d.reading ? [d.reading] : [])), docs: docs.flatMap((d) => (d.content ? [{ text: d.content, kind: d.kind }] : [])) });
+    expect(output.evidence.map((e) => e.source.quote)).toEqual([quote]);
+    expect(output.facts).toEqual(["claim.2.incurred"]);
+    expect(output.answer).toBe("The letter gives one fire, the older report shows another.");
   });
 });
 

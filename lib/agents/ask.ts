@@ -10,6 +10,7 @@ const Schema = z.object({
   answer: z.string().describe("One to three plain sentences that answer the question. If the documents do not say, say that and what would"),
   in_file: z.boolean().describe("False if the documents do not answer the question"),
   evidence: z.array(z.object({ doc: z.string(), page: z.number(), quote: z.string().describe("Exact words, copied character for character") })).describe("Up to 3, most direct first"),
+  facts: z.array(z.string()).describe("Up to 3 ids from the list of facts that the answer also rests on, for what you cannot quote because it was read from a scan or worked out. Empty if the quotes cover it"),
 });
 
 /** Answers one question about one file, from that file only, and shows where the answer is. */
@@ -24,7 +25,7 @@ export async function askAgent(call: CallAgent, input: { question: string; file:
 
 Rules:
 - Answer only from the material below. If it is not there, say so. Do not fill in from general knowledge.
-- Give the exact words your answer rests on.
+- Give the exact words your answer rests on. A scan is not printed below, so for something read from one give the id of the fact instead.
 - Do not say whether to quote, decline or refer. If asked, say that the brief sets out the case and the decision is theirs.
 - Plain English, short, no em dashes.
 
@@ -50,5 +51,5 @@ ${docs.filter((d) => !isScan(d.text)).map((d) => asPrompt(d.text, d.kind)).join(
     const v = verify(d, "text", { value: e.quote, quote: e.quote, page: e.page });
     if (v.trust !== "unfound") evidence.push({ source: v.source, trust: v.trust });
   }
-  return { ...r, output: { answer: r.output.answer.replace(/\s*[—–]\s*/g, ", "), inFile: r.output.in_file, evidence } };
+  return { ...r, output: { answer: r.output.answer.replace(/\s*[—–]\s*/g, ", "), inFile: r.output.in_file, evidence, facts: r.output.facts.filter((id) => file.facts.some((f) => f.id === id)).slice(0, 3) } };
 }

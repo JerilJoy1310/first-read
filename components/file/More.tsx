@@ -6,6 +6,7 @@ import { person, personName } from "@/lib/domain/people";
 import type { Source } from "@/lib/domain/types";
 import { working } from "@/lib/working";
 import { Go } from "../Go";
+import { Refs } from "./Brief";
 import { useFile } from "./context";
 import { sourceName, Src } from "./Value";
 
@@ -73,7 +74,14 @@ interface Answer {
   answer: string;
   inFile: boolean;
   evidence: { source: Source }[];
+  facts: string[];
 }
+
+/** The first few words of a quote, so that two from the same page can be told apart. */
+const shorten = (s: string) => {
+  const t = s.replace(/\s+/g, " ").trim();
+  return t.length > 48 ? `${t.slice(0, t.lastIndexOf(" ", 46))}…` : t;
+};
 
 /** A question the brief did not think of, answered from this file only, with the words it rests on. */
 export function Ask() {
@@ -110,7 +118,12 @@ export function Ask() {
             <li key={i}>
               <p className="q by-person">{a.question}</p>
               <p>{a.answer}</p>
-              {a.evidence.length > 0 && <p className="refs">{a.evidence.map((e, n) => <Src key={n} source={e.source} small>{sourceName(v, e.source)}</Src>)}</p>}
+              {(a.evidence.length > 0 || a.facts.length > 0) && (
+                <p className="refs">
+                  {a.evidence.map((e, n) => <Src key={n} source={e.source} small>{sourceName(v, e.source)}: &ldquo;{shorten(e.source.quote ?? "")}&rdquo;</Src>)}
+                  <Refs refs={a.facts} />
+                </p>
+              )}
             </li>
           ))}
         </ul>
