@@ -1,6 +1,6 @@
 import { field, factId, type Field } from "./fields";
 import { list } from "./format";
-import { parseValue, sameValue } from "./parse";
+import { parseValue, sameValue, stateCode } from "./parse";
 import type { Fact, FileDoc, Group, Totals, Value } from "./types";
 import { addYears } from "./format";
 
@@ -95,7 +95,7 @@ function covered(spans: [string, string][], from: string | null, to: string | nu
 /** Change a value by hand. The old value and the agent's source stay on the fact. */
 export function correct(fact: Fact, raw: string, by: string, at: string, note?: string): Fact {
   const f: Field = field(fact.group, fact.key);
-  const value = parseValue(f.type, raw);
+  const value = f.key === "state" ? stateCode(raw) : parseValue(f.type, raw);
   if (value === null) throw new Error(`"${raw}" is not a valid ${f.label.toLowerCase()}.`);
   const same = sameValue(f.type, fact.value, value);
   return {

@@ -1,5 +1,5 @@
 import { field } from "../domain/fields";
-import { parseValue } from "../domain/parse";
+import { parseValue, stateCode } from "../domain/parse";
 import type { DocText } from "../domain/evidence";
 import type { Cell } from "../domain/merge";
 import type { Value } from "../domain/types";
@@ -46,7 +46,7 @@ export function applySheetMap(doc: DocText, map: SheetMap): { locations: { cells
       let value = parseValue(f.type, raw);
       if (value === null) continue;
       if (f.type === "money" && typeof value === "number") value = value * scale;
-      if (f.key === "state" && typeof value === "string") value = value.toUpperCase();
+      if (f.key === "state") value = stateCode(value) ?? value;
       cells.push({ key: f.key, value, source: source(row, column), trust: "cell" });
     }
     if (cells.length >= 3) locations.push({ cells });

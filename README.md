@@ -170,7 +170,7 @@ What I would do next: run it beside the current process on past files, agree the
 | [`lib/desk.ts`](lib/desk.ts) | Everything a person can do. Each change and its entry in the record are saved together or not at all |
 | [`lib/domain/record.ts`](lib/domain/record.ts), [`db/schema.sql`](db/schema.sql) | The sealed record |
 | [`lib/evaluate.ts`](lib/evaluate.ts) | How the agents are scored |
-| [`tests/`](tests) | 63 tests: the rules, the whole path, authority, the record, crash recovery |
+| [`tests/`](tests) | 64 tests: the rules, the whole path, authority, the record, crash recovery |
 
 Next.js on Vercel, Postgres on Supabase, models through the Vercel AI Gateway. Claude Haiku 5.5 reads and Claude Sonnet 5.6 weighs. Both are settings, and the record shows which one worked on each file. Requests go only to providers that do not train on the data or keep it.
 

@@ -3,7 +3,7 @@ import { z } from "zod";
 import { fieldsOf } from "../domain/fields";
 import { numbersIn, squash, verify, type DocText } from "../domain/evidence";
 import type { Cell, DocKind, Note, Reading } from "../domain/merge";
-import { parseDate, parseValue } from "../domain/parse";
+import { parseDate, parseValue, stateCode } from "../domain/parse";
 import type { FieldType } from "../domain/fields";
 import type { Group } from "../domain/types";
 import { applySheetMap } from "../documents/sheet";
@@ -167,7 +167,7 @@ function cells(doc: DocText, group: Group, items: Raw[]): Cell[] {
     if (!type) continue;
     let value = parseValue(type, x.value);
     if (value === null) continue;
-    if (x.key === "state" && typeof value === "string") value = value.toUpperCase().slice(0, 2);
+    if (x.key === "state") value = stateCode(value) ?? value;
     if (out.some((c) => c.key === x.key && group !== "claim")) continue;
     let v = verify(doc, type, { value, quote: x.quote, page: x.page });
     if (v.trust === "unfound") {

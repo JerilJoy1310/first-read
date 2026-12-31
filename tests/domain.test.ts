@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { mayDecide } from "../lib/domain/authority";
 import { locate, numbersIn, supports, verify, type DocText } from "../lib/domain/evidence";
 import { FIRST_GUIDE } from "../lib/domain/guide";
-import { bareName, parseDate, parseNumber, parseValue, parseYesNo } from "../lib/domain/parse";
+import { bareName, parseDate, parseNumber, parseValue, parseYesNo, stateCode } from "../lib/domain/parse";
 import { person } from "../lib/domain/people";
 import { chain, firstBreak } from "../lib/domain/record";
 import { decideLane, findMissing, runChecks } from "../lib/domain/rules";
@@ -24,6 +24,10 @@ describe("reading values", () => {
   it("treats TBC, a dash and a question mark as missing, not as a value", () => {
     for (const s of ["TBC", "?", "-", "n/a", "", "unknown"]) expect(parseValue("year", s)).toBeNull();
     expect(parseYesNo("?")).toBeNull();
+  });
+  it("knows a state by its name or its code", () => {
+    expect(["Pennsylvania", "pa", "N.C.", "Ohio"].map(stateCode)).toEqual(["PA", "PA", "NC", "OH"]);
+    expect(stateCode("Ontario")).toBeNull();
   });
   it("splits a one-line address", () => {
     expect(splitAddress("2901 S Lynhurst Dr, Indianapolis, IN 46241").map((x) => x.value)).toEqual(["2901 S Lynhurst Dr", "Indianapolis", "IN", "46241"]);
