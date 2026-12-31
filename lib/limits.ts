@@ -3,7 +3,7 @@ import { query } from "./db";
 
 /** The link is public and every run costs money, so there is a ceiling per visitor and per day. */
 const PER_VISITOR = Number(process.env.RUNS_PER_VISITOR ?? 30);
-const PER_DAY = Number(process.env.RUNS_PER_DAY ?? 150);
+const PER_DAY = Number(process.env.RUNS_PER_DAY ?? 90);
 
 export async function useRun(ws: string): Promise<string | null> {
   const day = new Date().toISOString().slice(0, 10);

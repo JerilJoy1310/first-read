@@ -5,6 +5,10 @@ A submission desk for Tarnfield Commercial Insurance (fictional). A broker's ema
 **Use it:** https://first-read-pi.vercel.app
 No account needed. Pick a person on the first page. You get your own copy of the desk, so nothing you do affects anyone else.
 
+By [Jeril Joy Joseph](https://jeriljoyjoseph.com).
+
+![A file as an underwriter sees it: the agents' recommendation and reasons on the left, the scanned claims report with the words it came from on the right](docs/file.jpg)
+
 ## Five minutes with it
 
 1. **Sign in as Maya Torres, underwriting assistant.** Press *Receive an email* and choose *A complete submission*. The agents read it live, and it goes to an underwriter with nothing for Maya to do.
@@ -74,6 +78,8 @@ Where a file goes is decided by code, in this order:
 
 **Broker documents are data, not instructions.** Agents have no tool that sends, decides or changes anything, so a hidden instruction in a PDF has nothing to operate. It is also caught and shown. The *Calder Plastics* sample has one in white text.
 
+**It has to be quicker than the inbox it replaces.** An assistant moves between files all day. Pages behind the links on screen are fetched ahead of time, so opening a file is immediate, and each page then asks the server whether anything has changed since ([`components/Live.tsx`](components/Live.tsx)). It works on a phone too, for the underwriter who is not at a desk.
+
 **The record is written as things happen, not reconstructed.** Each entry is sealed to the one before it, and each decision keeps a frozen copy of everything the person had in front of them. The database user the app runs as has no right to change or delete an entry, and a trigger stops the owner of the tables too.
 
 ## Assumptions
@@ -139,13 +145,36 @@ The brief leaves these open. Each is a setting or a small, contained piece of co
 | | Sending email: messages are kept on the file and go nowhere |
 | | Signing in: you choose a person |
 
-The 12 sample submissions are 40 documents from five invented brokers, each with its own house style. [`samples/make_samples.py`](samples/make_samples.py) makes them. The right answers were written down in [`samples/cases.py`](samples/cases.py) before any agent read them.
+The 12 sample submissions are 40 documents from five invented brokers, each with its own house style. [`samples/make_samples.py`](samples/make_samples.py) makes them. The right answers were written down in [`samples/cases.py`](samples/cases.py) before any agent read them. Eight more, in other layouts, are used only for scoring ([`samples/make_unseen.py`](samples/make_unseen.py)).
 
 ## How well it reads
 
-The scores are added with the first release.
+The latest scores, on twenty submissions whose right answers were written down first. The same table, file by file, is in the product under *Agent checks*.
 
-Twelve files are enough to catch a bad release. They are not enough to claim a rate. A pilot should start by running a few hundred of Tarnfield's own closed submissions through it and comparing.
+| | |
+|---|---|
+| Facts read correctly | 763 of 763 names, dates, places and amounts |
+| Facts made up | 0 |
+| Sent to the right place | 20 of 20: ready, ask, refer, outside the guide, or not a submission |
+| Traps caught | 7 of 7, such as a fire the broker's letter leaves out |
+| Time, from email to prepared file | 25 seconds in the middle, 37 at the longest |
+| Model cost | about 4 cents a file |
+
+I would not trust a perfect score on papers I wrote myself, so here is how it got there.
+
+**The first run was not good enough.** Tests with a stand-in for the models all passed. On the real ones, the agents read 384 of 391 facts correctly and still sent 4 of 12 files to the wrong place:
+
+- An email says "cover from February 20". The agent has to give a date, so it guessed a year, and every file then had a disagreement that was not there. Code now works out the year.
+- The intake agent called a business new without looking it up. Code now always looks for the same name.
+- The appetite agent said "yes, aircraft parts" and did not show where it had read it. It is now asked again, and if it still cannot show the words, a person is asked to look.
+
+**Then four files in layouts it had never seen:** a dense form typed in capitals, a schedule in thousands with subtotals, a crooked, blurred photo of a paper form, and a questionnaire with two insurers' claims on one page. At first sight: 180 of 239 facts, and three of the four sent to the right place. Of the 59 errors, 57 had one cause. A subtotal in the middle of a spreadsheet was taken for a building, which moved every later row down by one. The bad reading did not get through: code saw that the rows no longer added up to the printed total, and that 13 locations did not match the letter's 12, and stopped the file for a person. That is what checking separately from reading is for.
+
+**With those causes fixed, four more, in the formats brokers really use:** everything in one PDF, everything in one workbook, everything typed into the email, and a forwarded chain. At first sight: 131 of 133 facts, and four of four sent to the right place. In the forwarded chain, the client mentions in passing that the sprinklers marked "yes" on his list go in next summer. The cross-check agent caught it.
+
+Every mistake is now a test, under *mistakes the models really made* in [`tests/pipeline.test.ts`](tests/pipeline.test.ts), and all eight files are part of the twenty above.
+
+Twenty files are enough to catch a bad release. They are not enough to claim a rate. A pilot should start by running a few hundred of Tarnfield's own closed submissions through it and comparing.
 
 ## What is finished, and what is not
 
@@ -172,7 +201,7 @@ What I would do next: run it beside the current process on past files, agree the
 | [`lib/desk.ts`](lib/desk.ts) | Everything a person can do. Each change and its entry in the record are saved together or not at all |
 | [`lib/domain/record.ts`](lib/domain/record.ts), [`db/schema.sql`](db/schema.sql) | The sealed record |
 | [`lib/evaluate.ts`](lib/evaluate.ts) | How the agents are scored |
-| [`tests/`](tests) | 64 tests: the rules, the whole path, authority, the record, crash recovery |
+| [`tests/`](tests) | 83 tests: the rules, the whole path, authority, the record, crash recovery, and the mistakes real models made |
 
 Next.js on Vercel, Postgres on Supabase, models through the Vercel AI Gateway. Claude Haiku 5.5 reads and Claude Sonnet 5.6 weighs. Both are settings, and the record shows which one worked on each file. Requests go only to providers that do not train on the data or keep it.
 
