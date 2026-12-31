@@ -59,8 +59,8 @@ function Submission() {
         <a href="#claims">Claims</a>
         <a href="#emails">Emails</a>
         <a href="#record">Record</a>
-        <button className="link small narrow-only" onClick={() => setViewerOpen(true)}>Documents</button>
       </nav>
+      <button className="btn float narrow-only no-print" onClick={() => setViewerOpen(true)}>Documents</button>
       <Decided />
       {assistant && <><ToDo /><BrokerReplies /></>}
       <Brief />

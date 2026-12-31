@@ -79,6 +79,10 @@ export function merge(readings: Reading[], previous: Fact[] = []): { facts: Fact
       if (old.trust === "scan" || old.trust === "unfound") Object.assign(old, { source: c.source, trust: c.trust, doubt: c.doubt ?? null });
       return;
     }
+    if (c.key === "insured_name" && fuller(String(old.value), String(c.value))) {
+      Object.assign(old, { value: c.value, source: c.source, trust: c.trust, doubt: c.doubt ?? null });
+      return;
+    }
     if (field(group, c.key).type === "text" && !COMPARED.has(c.key)) return;
     old.others = [...(old.others ?? []), { value: c.value, source: c.source, trust: c.trust }];
   };
@@ -221,6 +225,9 @@ function matchLocation(facts: Fact[], count: number, cells: Cell[]): number | nu
   }
   return null;
 }
+
+/** "North Fork" in an email is North Fork Millwork LLC in the application. */
+const fuller = (short: string, long: string) => long.length > short.length && plain(long).startsWith(plain(short));
 
 /** Small sums and names that a person would fill in without thinking. Marked as worked out by code. */
 function fillGaps(facts: Map<string, Fact>, count: number) {

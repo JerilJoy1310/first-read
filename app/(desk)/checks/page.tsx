@@ -62,7 +62,7 @@ export default async function Checks() {
             <header><h2>The traps</h2><p>Things put in the papers on purpose to catch a careless reader</p></header>
             <ul className="todo">{special.map((x) => <li key={x.what} className="row" style={{ justifyContent: "space-between" }}><span>{x.what}<span className="small quiet" style={{ display: "block" }}>{x.name}</span></span><Ok ok={x.ok} /></li>)}</ul>
           </section>
-          <p className="small quiet" style={{ marginTop: 14 }}>{fresh.length > 0 && `The ${fresh.length} files marked as a new layout were made after the agents were finished, to see how they cope with papers they were not built on. `}{scores.length} files are enough to catch a bad release, not to prove a rate. In a pilot this set would be a few hundred of Tarnfield&rsquo;s own past submissions, scored the same way.</p>
+          <p className="small quiet" style={{ marginTop: 14 }}>{fresh.length > 0 && `The ${fresh.length} files marked as a new layout were made after the agents were finished, to see how they cope with papers they were not built on. At first sight they read 180 of 239 facts in the first four, mostly because one subtotal was taken for a building. That was put right, and four more were made: 131 of 133 at first sight. The scores above are from the latest run. `}{scores.length} files are enough to catch a bad release, not to prove a rate. In a pilot this set would be a few hundred of Tarnfield&rsquo;s own past submissions, scored the same way.</p>
         </>
       )}
     </div>

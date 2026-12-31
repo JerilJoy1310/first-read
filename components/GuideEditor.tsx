@@ -123,7 +123,8 @@ export function GuideEditor({ guide, version, canEdit, history }: { guide: Guide
         </section>
       </div>
 
-      <aside className="guide-side">
+      {changed && <a className="btn primary float narrow-only" href="#effect">{!effects ? "Checking" : effects.effects.length ? `${plural(effects.effects.length, "file")} would change. See which` : "No file would change"}</a>}
+      <aside className="guide-side" id="effect">
         {canEdit && (
           <section className="sheet">
             <header><h2>What would change</h2></header>

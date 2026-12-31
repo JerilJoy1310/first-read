@@ -73,7 +73,7 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .who { margin-left: auto; position: relative; align-self: center; }
 .who > button { border: 0; background: none; cursor: pointer; text-align: right; padding: 4px 6px; line-height: 1.2; display: flex; align-items: center; gap: 10px; }
 .who .name { font-weight: 650; color: var(--pen); display: block; white-space: nowrap; }
-.who .title { font-size: 12.5px; color: var(--pencil); display: block; }
+.who .title { font-size: 12.5px; color: var(--pencil); display: block; white-space: nowrap; }
 .menu { position: absolute; right: 0; top: calc(100% + 8px); width: 312px; background: var(--paper); border: 1px solid var(--rule-strong); box-shadow: 0 10px 28px rgb(27 40 49 / 0.16); z-index: 40; }
 .menu button { width: 100%; text-align: left; border: 0; border-bottom: 1px solid var(--rule); background: none; padding: 10px 14px; cursor: pointer; display: block; }
 .menu button:hover { background: var(--wash); }
@@ -339,14 +339,26 @@ dialog::backdrop { background: rgb(27 40 49 / 0.42); }
   .file { grid-template-columns: minmax(0, 1fr); }
   .viewer { position: fixed; inset: 0; z-index: 50; height: 100dvh; border: 0; display: none; }
   .viewer.open { display: flex; }
-  .narrow-only { display: inline; }
+  .narrow-only { display: inline-flex; }
+  /* Always in reach of a thumb, however far down the file you are */
+  .float { position: fixed; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 20; box-shadow: 0 6px 20px rgb(27 40 49 / 0.28); }
   .viewer-close { display: block; flex: none; padding: 8px 12px; background: var(--paper); border-bottom: 1px solid var(--rule); }
   .guide-grid { grid-template-columns: minmax(0, 1fr); }
   .guide-side { position: static; }
 }
+/* The links get a row of their own once they no longer fit beside the name */
+@media (max-width: 900px) {
+  :root { --bar: 93px; }
+  .bar { flex-wrap: wrap; align-content: flex-start; padding: 0 14px; gap: 0 12px; }
+  .bar .brand, .who { height: 50px; display: flex; align-items: center; }
+  .bar .brand { height: auto; margin: 11px 0; }
+  .bar nav { order: 3; flex: none; width: calc(100% + 28px); height: 42px; margin: 0 -14px; padding: 0 8px; border-top: 1px solid var(--rule); }
+  .bar nav a { padding: 0 7px; font-size: 14px; }
+}
 @media (max-width: 760px) {
-  .bar { padding: 0 14px; gap: 12px; }
-  .bar nav a { padding: 0 8px; font-size: 14px; }
+  a, button { touch-action: manipulation; }
+  /* Phones zoom in on a field with smaller type than this, and do not zoom back out */
+  input, textarea, select { font-size: 16px; }
   .who .title { display: none; }
   .page, .file-main { padding: 18px 14px 80px; }
   .jump { margin: 0 -14px 12px; padding: 8px 14px; }
@@ -372,6 +384,14 @@ dialog::backdrop { background: rgb(27 40 49 / 0.42); }
   .files td, .files td:first-child, .files td:last-child { padding: 0; border: 0; text-align: left; }
   .files td + td { margin-top: 3px; }
   .files td[data-label]::before { content: attr(data-label) " "; color: var(--pencil); font-size: 13.5px; }
+  .files td:empty { display: none; }
+  .keys { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .keys > div:last-child:nth-child(5) { grid-column: span 2; }
+  .facts th, .facts td { padding-left: 8px; padding-right: 8px; overflow-wrap: anywhere; }
+  .facts:not(.wide) th:first-child { width: 104px; padding-left: 16px; }
+  input[type="file"], .facts select { max-width: 100%; min-width: 0; }
+  .facts select { width: 92px; padding: 6px 4px; }
+  .doc-page .facts:not(.wide) th:first-child { padding-left: 0; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition: none !important; scroll-behavior: auto !important; } }
 @media print {

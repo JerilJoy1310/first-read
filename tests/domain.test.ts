@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { mayDecide } from "../lib/domain/authority";
+import { merge } from "../lib/domain/merge";
 import { locate, numbersIn, refusedRenewal, supports, verify, type DocText } from "../lib/domain/evidence";
 import { FIRST_GUIDE } from "../lib/domain/guide";
 import { bareName, calm, dayWithoutYear, nextDay, parseDate, parseNumber, parseValue, parseYesNo, plausible, stateCode } from "../lib/domain/parse";
@@ -103,6 +104,13 @@ describe("the evidence check", () => {
   });
   it("corrects the page number", () => {
     expect(verify(doc, "money", { value: 18_400_000, quote: "$18.4 million", page: 1 }).source.page).toBe(2);
+  });
+  it("uses the full name of the business when the email shortens it", () => {
+    const from = (id: string, kind: "email" | "application", name: string) => ({ doc: id, docName: id, kind, account: [{ key: "insured_name", value: name, source: { doc: id, quote: name }, trust: "found" as const }], locations: [], lossruns: [], notes: [], instructions: [] });
+    const name = (...r: ReturnType<typeof from>[]) => merge(r).facts.find((f) => f.key === "insured_name")?.value;
+    expect(name(from("m1", "email", "North Fork"), from("d1", "application", "North Fork Millwork LLC"))).toBe("North Fork Millwork LLC");
+    expect(name(from("d1", "application", "Kessler Machine Shop, Inc."), from("m1", "email", "Kessler"))).toBe("Kessler Machine Shop, Inc.");
+    expect(name(from("d1", "application", "Delmar Print Works, Inc."), from("m1", "email", "Halden Brokerage of Ohio"))).toBe("Delmar Print Works, Inc.");
   });
   it("notices a refused renewal however it is explained away, and not the question about one", () => {
     const says = (text: string) => refusedRenewal({ ...doc, pages: [{ n: 1, text, scanned: false }] })?.quote ?? null;

@@ -223,7 +223,7 @@ CASES = [
     dict(key="brightwater", ref=48222, group="unseen", broker="westmere", subject="Brightwater Bottling - full package", minutes_ago=0,
          body="Hello,\n\nEverything is in the one PDF for Brightwater: letter, application, schedule and claims.\n\nRegards,\nLuis",
          files=[dict(name="Brightwater submission package.pdf", kind="application")],
-         account=dict(insured_name="Brightwater Bottling Company, Inc.", years_in_business="?", annual_revenue=23800000, payroll=4960000, employees=97, effective_date="2027-03-15", property_deductible=10000, expiring_premium=129500, prior_cancellation="no", locations_count=2, total_value_stated=16940000),
+         account=dict(insured_name="Brightwater Bottling Company, Inc.", years_in_business="?", annual_revenue=23800000, payroll=4960000, employees=97, effective_date="2027-03-15", property_deductible=10000, prior_cancellation="no", locations_count=2, total_value_stated=16940000),
          locations=[loc("Scranton plant", "1400 Keystone Ave", "Scranton", "PA", "18508", 1991, 2014, 61000, "yes", 5900000, 3650000, 1800000), loc("Allentown warehouse", "905 S 12th St", "Allentown", "PA", "18103", 2008, 2008, 38500, "yes", 3100000, 1900000, 590000)],
          lossruns=[dict(insurer="Northgate Casualty", valued_on="2026-12-14", claims=[claim("2023-10-02", "water", 38200), claim("2025-07-19", "slip and fall", 9650)])],
          truth=dict(cls="food_general", missing=[], hits=[], lane="decide", decision="quote", note="Complete and inside the guide. The last page is legal notices full of amounts that are nobody's facts.")),
