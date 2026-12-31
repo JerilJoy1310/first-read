@@ -1,0 +1,75 @@
+import { field } from "../domain/fields";
+import { parseValue } from "../domain/parse";
+import type { DocText } from "../domain/evidence";
+import type { Cell } from "../domain/merge";
+import type { Value } from "../domain/types";
+import { columnIndex } from "./parse";
+
+/** What the spreadsheet agent decides: what each column means and which rows are locations. */
+export interface SheetMap {
+  sheet: string;
+  first_row: number;
+  last_row: number;
+  total_row: number | null;
+  in_thousands: boolean;
+  columns: { column: string; means: string }[];
+}
+
+/**
+ * The agent reads the headings; code copies the numbers.
+ * No figure from a spreadsheet ever passes through a model, so none can be mistyped by one.
+ */
+export function applySheetMap(doc: DocText, map: SheetMap): { locations: { cells: Cell[] }[]; printedTotal: { value: number; source: Cell["source"] } | null } {
+  const sheet = doc.sheets?.find((s) => s.name === map.sheet) ?? doc.sheets?.[0];
+  if (!sheet) return { locations: [], printedTotal: null };
+  const scale = map.in_thousands ? 1000 : 1;
+  const at = (row: number, col: string): Value => sheet.rows[row - 1]?.[columnIndex(col)] ?? null;
+  const source = (row: number, col: string) => ({ doc: doc.id, page: (doc.sheets?.indexOf(sheet) ?? 0) + 1, sheet: sheet.name, cell: `${col.toUpperCase()}${row}` });
+
+  const locations: { cells: Cell[] }[] = [];
+  const [from, to] = [Math.max(1, Math.round(map.first_row)), Math.min(sheet.rows.length, Math.round(map.last_row))];
+  for (let row = from; row <= to; row++) {
+    const cells: Cell[] = [];
+    for (const { column, means } of map.columns) {
+      const raw = at(row, column);
+      if (raw === null || raw === "") continue;
+      if (means === "full_address") {
+        cells.push(...splitAddress(String(raw)).map((c) => ({ ...c, source: source(row, column), trust: "cell" as const })));
+        continue;
+      }
+      let f;
+      try {
+        f = field("location", means);
+      } catch {
+        continue; // "ignore" or anything we do not use
+      }
+      let value = parseValue(f.type, raw);
+      if (value === null) continue;
+      if (f.type === "money" && typeof value === "number") value = value * scale;
+      if (f.key === "state" && typeof value === "string") value = value.toUpperCase();
+      cells.push({ key: f.key, value, source: source(row, column), trust: "cell" });
+    }
+    if (cells.length >= 3) locations.push({ cells });
+  }
+
+  let printedTotal = null;
+  const totalCol = map.columns.find((c) => c.means === "total_value")?.column;
+  if (map.total_row && totalCol) {
+    const row = Math.round(map.total_row);
+    const v = parseValue("money", at(row, totalCol));
+    if (typeof v === "number") printedTotal = { value: v * scale, source: source(row, totalCol) };
+  }
+  return { locations, printedTotal };
+}
+
+/** "2901 S Lynhurst Dr, Indianapolis, IN 46241" into its parts. */
+export function splitAddress(s: string): { key: string; value: string }[] {
+  const m = /^(.*?),\s*([^,]+),\s*([A-Za-z]{2})\.?\s*(\d{5})?(?:-\d{4})?\s*$/.exec(s.trim());
+  if (!m) return [{ key: "address", value: s.trim() }];
+  return [
+    { key: "address", value: m[1] },
+    { key: "city", value: m[2].trim() },
+    { key: "state", value: m[3].toUpperCase() },
+    ...(m[4] ? [{ key: "zip", value: m[4] }] : []),
+  ];
+}

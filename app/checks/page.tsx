@@ -1,0 +1,72 @@
+import type { Metadata } from "next";
+import { Shell } from "@/components/Shell";
+import { longDate } from "@/lib/domain/format";
+import type { Score } from "@/lib/evaluate";
+import { needSession } from "@/lib/session";
+import { latestEvaluation } from "@/lib/workspace";
+
+export const metadata: Metadata = { title: "Agent checks" };
+
+/** How well the agents read, measured on papers where the right answer was fixed beforehand. */
+export default async function Checks() {
+  const { person } = await needSession();
+  const e = await latestEvaluation();
+  const scores = e?.results.scores ?? [];
+  const papers = scores.filter((s) => s.facts.total > 0);
+  const sum = (f: (s: Score) => number) => papers.reduce((a, s) => a + f(s), 0);
+  const total = sum((s) => s.facts.total), right = sum((s) => s.facts.right), invented = sum((s) => s.facts.invented.length);
+  const placed = scores.filter((s) => s.lane.ok).length;
+  const special = scores.flatMap((s) => s.special.map((x) => ({ ...x, name: s.name })));
+  const secs = papers.map((s) => s.seconds).sort((a, b) => a - b);
+  const cost = papers.length ? sum((s) => s.cost) / papers.length : 0;
+
+  return (
+    <Shell person={person}>
+      <div className="page">
+        <div className="page-head">
+          <div>
+            <h1>How well the agents read</h1>
+            <p>Before a change to a model or an instruction goes live, the agents read a set of submissions whose right answers were written down first. These are the latest scores.</p>
+          </div>
+        </div>
+        {!e ? <p className="sheet empty">The agents have not been scored since the last release. Scores appear a few minutes after one.</p> : (
+          <>
+            <dl className="figures">
+              <div><dt>Facts read correctly</dt><dd>{((right / Math.max(1, total)) * 100).toFixed(1)}%<small>{right} of {total} names, dates, places and amounts</small></dd></div>
+              <div><dt>Facts made up</dt><dd>{invented}<small>Values given where the papers had none</small></dd></div>
+              <div><dt>Sent to the right place</dt><dd>{placed} of {scores.length}<small>Ready, ask, refer, outside the guide or not a submission</small></dd></div>
+              <div><dt>Time and cost per file</dt><dd>{secs.length ? `${secs[Math.floor(secs.length / 2)]} s` : ""}<small>Median time. ${cost.toFixed(2)} in model costs on average</small></dd></div>
+            </dl>
+            <section className="sheet" style={{ marginTop: 16 }}>
+              <header><h2>File by file</h2><p>Scored {longDate(e.at.toISOString())} with {e.results.models.reader.split("/").pop()} reading and {e.results.models.analyst.split("/").pop()} weighing</p></header>
+              <div className="scroll">
+                <table className="facts">
+                  <thead><tr><th>Submission</th><th>Facts</th><th>Missing items</th><th>Guide rules</th><th>Where it went</th><th className="num">Time</th></tr></thead>
+                  <tbody>
+                    {scores.map((s) => (
+                      <tr key={s.key}>
+                        <th scope="row" style={{ color: "var(--ink)" }}>{s.name}</th>
+                        <td>{s.facts.total ? <>{s.facts.right} of {s.facts.total}{[...s.facts.wrong, ...s.facts.missed.map((m) => `Not found: ${m}`), ...s.facts.invented.map((m) => `Made up: ${m}`)].map((x) => <span key={x} className="small missing" style={{ display: "block", fontWeight: 400 }}>{x}</span>)}</> : <span className="quiet">None to read</span>}</td>
+                        <td><Ok ok={s.missing.ok} />{!s.missing.ok && <span className="small quiet" style={{ display: "block" }}>Found {s.missing.found.join(", ") || "none"}; expected {s.missing.expected.join(", ") || "none"}</span>}</td>
+                        <td><Ok ok={s.rules.ok} />{!s.rules.ok && <span className="small quiet" style={{ display: "block" }}>Hit {s.rules.found.join(", ") || "none"}; expected {s.rules.expected.join(", ") || "none"}</span>}</td>
+                        <td><Ok ok={s.lane.ok && s.decision.ok} />{!(s.lane.ok && s.decision.ok) && <span className="small quiet" style={{ display: "block" }}>{s.lane.found}, {s.decision.found ?? "no view"}; expected {s.lane.expected}, {s.decision.expected ?? "no view"}</span>}</td>
+                        <td className="num quiet">{s.seconds} s</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+            <section className="sheet">
+              <header><h2>The traps</h2><p>Things put in the papers on purpose to catch a careless reader</p></header>
+              <ul className="todo">{special.map((x) => <li key={x.what} className="row" style={{ justifyContent: "space-between" }}><span>{x.what}<span className="small quiet" style={{ display: "block" }}>{x.name}</span></span><Ok ok={x.ok} /></li>)}</ul>
+            </section>
+            <p className="small quiet" style={{ marginTop: 14 }}>Twelve files are enough to catch a bad release, not to prove a rate. In a pilot this set would be a few hundred of Tarnfield&rsquo;s own past submissions, scored the same way.</p>
+          </>
+        )}
+      </div>
+    </Shell>
+  );
+}
+
+const Ok = ({ ok }: { ok: boolean }) => <span className={`tag ${ok ? "ok" : "hit"}`}>{ok ? "Right" : "Wrong"}</span>;

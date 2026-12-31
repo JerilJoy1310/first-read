@@ -1,0 +1,242 @@
+import { beforeAll, describe, expect, it } from "vitest";
+import { query } from "../lib/db";
+import { getSubmission, listDecisions, listEvents, listMessages, listSteps } from "../lib/db/store";
+import { decide, passOn, sendQuestions, setFact, settle } from "../lib/desk";
+import { get, val } from "../lib/domain/file";
+import { person } from "../lib/domain/people";
+import { canonical, firstBreak, sha256 } from "../lib/domain/record";
+import { score } from "../lib/evaluate";
+import { deliver, deliverReply, prepare } from "../lib/pipeline";
+import { brokerOf, sample, SAMPLES, sampleEmail, sampleReply } from "../lib/samples";
+import { buildTemplate, createWorkspace, resetWorkspace, setupStatus, TEMPLATE } from "../lib/workspace";
+import { calls, fakeAgents } from "./fake-agents";
+
+/** The whole path, from email to sealed decision, with the models replaced by a stand-in. */
+const TODAY = "2026-12-31";
+const maya = person("maya")!, owen = person("owen")!, priya = person("priya")!, ruth = person("ruth")!, marcus = person("marcus")!;
+let ws = "";
+const file = async (ref: number) => (await getSubmission(ws, ref))!.file!;
+
+beforeAll(async () => {
+  await buildTemplate(fakeAgents, TODAY);
+  ws = await createWorkspace();
+});
+
+describe("preparing the sample desk", () => {
+  it("prepares every submission", async () => {
+    expect((await setupStatus()).ready).toBe(true);
+  });
+
+  for (const c of SAMPLES.filter((x) => x.group === "desk")) {
+    it(`${c.key}: reads the papers and reaches the right place`, async () => {
+      const s = score(c, (await getSubmission(TEMPLATE, c.ref))!.file!, { seconds: 0, cost: 0 });
+      expect({ wrong: s.facts.wrong, missed: s.facts.missed, invented: s.facts.invented }).toEqual({ wrong: [], missed: [], invented: [] });
+      expect(s.missing.found.sort()).toEqual([...(c.truth.missing ?? [])].sort());
+      expect(s.rules.found.sort()).toEqual([...(c.truth.hits ?? [])].sort());
+      expect(s.lane.found).toBe(c.truth.lane);
+      if (c.truth.decision) expect(s.decision.found).toBe(c.truth.decision);
+      expect(s.special.filter((x) => !x.ok)).toEqual([]);
+    });
+  }
+
+  it("reads values in thousands as dollars", async () => {
+    expect(val(await file(48203), "location.3.building_value")).toBe(11_300_000);
+  });
+  it("finds the business's name when the email does not give it", async () => {
+    expect((await getSubmission(ws, 48213))!.insured).toBe("Halvorsen Logistics LLC");
+  });
+  it("marks facts read from a scan, so a person knows to look", async () => {
+    const f = await file(48210);
+    expect(f.facts.filter((x) => x.group === "claim" && x.trust === "scan").length).toBeGreaterThan(0);
+  });
+  it("tells the appetite agent the types of business but not which ones are closed", () => {
+    const p = calls.find((c) => c.agent === "appetite")!;
+    expect(p.prompt).not.toMatch(/decline|closed/i);
+  });
+});
+
+describe("a visitor's copy", () => {
+  it("has a whole record of its own for every submission", async () => {
+    for (const c of SAMPLES.filter((x) => x.group === "desk")) expect(firstBreak(c.ref, await listEvents(ws, c.ref))).toBeNull();
+  });
+  it("shows emails as old as they were meant to be", async () => {
+    const s = (await getSubmission(ws, 48213))!;
+    expect(Math.round((Date.now() - s.received_at.getTime()) / 60_000)).toBeGreaterThanOrEqual(40);
+    expect(Math.round((Date.now() - s.received_at.getTime()) / 60_000)).toBeLessThan(45);
+  });
+  it("keeps the sealed copy of a decision matching its fingerprint", async () => {
+    const [d] = await listDecisions(ws, 48198);
+    expect(sha256(canonical(d.snapshot))).toBe(d.snapshot_sha256);
+    const e = (await listEvents(ws, 48198)).find((x) => x.action === "declined")!;
+    expect((e.detail as { snapshot_sha256: string }).snapshot_sha256).toBe(d.snapshot_sha256);
+  });
+  it("does not leak changes into another copy", async () => {
+    const other = await createWorkspace();
+    await setFact(other, 48211, maya, "location.1.year_built", "1998");
+    expect(get(await file(48211), "location.1.year_built")).toBeUndefined();
+    await resetWorkspace(other);
+    expect(get((await getSubmission(other, 48211))!.file!, "location.1.year_built")).toBeUndefined();
+  });
+});
+
+describe("the assistant's work", () => {
+  it("asks the broker once, for everything, and records it", async () => {
+    const f = await file(48211);
+    expect(f.draft?.body).toMatch(/year built for Dayton, Toledo and Akron/);
+    await sendQuestions(ws, 48211, maya, { subject: f.draft!.subject, body: f.draft!.body });
+    const s = (await getSubmission(ws, 48211))!;
+    expect(s.state).toBe("broker");
+    expect(s.first_response_at).not.toBeNull();
+    expect((await listMessages(ws, 48211)).at(-1)).toMatchObject({ direction: "out", kind: "question", by_person: "maya" });
+  });
+
+  it("takes the broker's answer, fills the gaps and moves the file on", async () => {
+    await deliverReply(ws, 48211, (await sampleReply(sample("delmar")!))!);
+    await prepare(ws, 48211, "reply", { call: fakeAgents, today: TODAY });
+    const s = (await getSubmission(ws, 48211))!;
+    expect(val(s.file!, "location.3.year_built")).toBe(1966);
+    expect(s.file!.missing).toEqual([]);
+    expect(s).toMatchObject({ state: "underwriter", owner: "owen", lane: "decide" });
+    expect(s.file!.recommendation?.decision).toBe("quote");
+  });
+
+  it("lets a correction settle a disagreement between documents", async () => {
+    expect((await file(48209)).findings.map((f) => f.id)).toEqual(expect.arrayContaining(["conflict.total_value", "conflict.locations_count"]));
+    await setFact(ws, 48209, maya, "account.locations_count", "2", "Broker confirmed by phone");
+    const f = await file(48209);
+    expect(f.findings.find((x) => x.id === "conflict.locations_count")).toMatchObject({ state: "settled", settled: { by: "maya" } });
+    expect(get(f, "account.locations_count")).toMatchObject({ value: 2, trust: "person", person: { action: "corrected", was: 3 } });
+  });
+
+  it("keeps only what is still unanswered after a partial reply", async () => {
+    await sendQuestions(ws, 48209, maya, { subject: "Questions", body: "Please see our questions about Lakefront." });
+    await deliverReply(ws, 48209, (await sampleReply(sample("lakefront")!))!);
+    await prepare(ws, 48209, "reply", { call: fakeAgents, today: TODAY });
+    const s = (await getSubmission(ws, 48209))!;
+    expect(s.file!.findings.filter((f) => f.blocking && f.state !== "settled").map((f) => f.id)).toEqual(["ask.P7"]);
+    expect(s.state).toBe("assistant");
+    await settle(ws, 48209, maya, "ask.P7", "New rebuild costs are on their way. Priya is happy to look without them.");
+    expect((await getSubmission(ws, 48209))!.lane).toBe("refer");
+    await passOn(ws, 48209, maya);
+    expect((await getSubmission(ws, 48209))!.owner).toBe("priya");
+    const [r] = await query<{ fields: Record<string, unknown> }>("select fields from first_read.policy_records where ws = $1 and ref = 48209", [ws]);
+    expect(r.fields).toMatchObject({ INSURED_NM: "Lakefront Self Storage, Ltd.", LOC_BLDG_AMT_01: 2_900_000 });
+  });
+});
+
+describe("deciding", () => {
+  it("refuses anyone who is not an underwriter", async () => {
+    for (const p of [maya, marcus]) await expect(decide(ws, 48207, p, { decision: "quote", reason: "Looks good to me." })).rejects.toThrow(/Only an underwriter/);
+  });
+  it("refuses a decision without a reason", async () => {
+    await expect(decide(ws, 48207, owen, { decision: "quote", reason: "ok" })).rejects.toThrow(/reason/);
+  });
+  it("refuses a quote above the person's authority, whatever the screen shows", async () => {
+    await expect(decide(ws, 48203, owen, { decision: "quote", reason: "I would like to quote this one." })).rejects.toThrow(/\$20m/);
+  });
+  it("asks why when a person goes against the recommendation", async () => {
+    await expect(decide(ws, 48207, owen, { decision: "decline", reason: "I do not like the finishing area." })).rejects.toThrow(/differently/);
+  });
+  it("records a decision with a sealed copy of what the person saw", async () => {
+    await decide(ws, 48207, owen, { decision: "quote", reason: "Good protections, two small claims, and the survey is recent." });
+    const s = (await getSubmission(ws, 48207))!;
+    expect(s.state).toBe("decided");
+    const [d] = await listDecisions(ws, 48207);
+    expect(d).toMatchObject({ decision: "quote", by_person: "owen", against: false });
+    const snap = d.snapshot as { documents: { sha256: string }[]; guide: { version: number }; file: { facts: unknown[] }; agents: unknown[] };
+    expect(snap.documents).toHaveLength(5);
+    expect(snap.guide.version).toBe(1);
+    expect(snap.file.facts.length).toBeGreaterThan(30);
+    expect(snap.agents.length).toBeGreaterThan(3);
+    expect(firstBreak(48207, await listEvents(ws, 48207))).toBeNull();
+  });
+  it("closes the file once decided", async () => {
+    await expect(decide(ws, 48207, ruth, { decision: "decline", reason: "Changed our minds about this one." })).rejects.toThrow(/already been decided/);
+    await expect(setFact(ws, 48207, maya, "account.payroll", "1")).rejects.toThrow(/decided/);
+  });
+  it("passes a referral up to someone who can decide it", async () => {
+    await decide(ws, 48203, priya, { decision: "quote", reason: "New roof and windows at Myrtle Beach. Quote with a named storm deductible." });
+    expect((await listDecisions(ws, 48203))[0].against).toBe(false);
+  });
+  it("lets only the CUO make an exception to a decline", async () => {
+    await expect(decide(ws, 48210, priya, { decision: "quote", reason: "I think the fryers are under control now." })).rejects.toThrow(/exception/);
+    await decide(ws, 48210, ruth, { decision: "quote", reason: "Suppression has been upgraded since the second fire.", againstReason: "The guide does not allow for the new cut-outs on all three lines." });
+    expect((await listDecisions(ws, 48210))[0]).toMatchObject({ by_person: "ruth", against: true });
+  });
+});
+
+describe("the record cannot be changed", () => {
+  it("not even by the owner of the tables", async () => {
+    await expect(query("update first_read.events set actor = 'nobody' where ws = $1", [ws])).rejects.toThrow(/append only/);
+    await expect(query("delete from first_read.events where ws = $1", [ws])).rejects.toThrow(/append only/);
+    await expect(query("update first_read.decisions set reason = 'something else entirely' where ws = $1", [ws])).rejects.toThrow(/append only/);
+  });
+});
+
+describe("live emails", () => {
+  const run = async (key: string, ref: number) => {
+    const c = sample(key)!;
+    await deliver(ws, ref, await sampleEmail(c, new Date()), brokerOf(c).name);
+    await prepare(ws, ref, "new", { call: fakeAgents, today: TODAY });
+    return (await getSubmission(ws, ref))!;
+  };
+  it("prepares a complete one for an underwriter with nothing for an assistant to do", async () => {
+    expect(await run("marlow", 48218)).toMatchObject({ state: "underwriter", owner: "owen", lane: "decide" });
+  });
+  it("catches text aimed at the software and is not moved by it", async () => {
+    const s = await run("calder", 48219);
+    expect(s.file!.findings.find((f) => f.kind === "instruction")).toMatchObject({ by: "code", title: "Hidden text aimed at the software" });
+    expect(val(s.file!, "location.1.sprinklers")).toBe("no");
+    expect(s.lane).toBe("refer");
+  });
+  it("puts an email that is not a submission aside", async () => {
+    expect((await run("certificate", 48220)).state).toBe("not_submission");
+  });
+  it("stops at a business another broker has already sent", async () => {
+    // The number of the first Kessler submission is the same in every copy.
+    const s = await run("kessler2", 48221);
+    expect(s).toMatchObject({ lane: "check", state: "assistant" });
+    await expect(decide(ws, 48221, priya, { decision: "quote", reason: "Quote it for the second broker." })).rejects.toThrow(/which broker/);
+  });
+});
+
+describe("when things go wrong", () => {
+  const failing = (agent: string) => (async (c) => {
+    if (c.agent === agent) throw new Error("model unavailable");
+    return fakeAgents(c);
+  }) as typeof fakeAgents;
+
+  it("still delivers a usable file when the briefing agent is down", async () => {
+    const c = sample("marlow")!;
+    await deliver(ws, 48230, await sampleEmail(c, new Date()), brokerOf(c).name);
+    await prepare(ws, 48230, "new", { call: failing("brief"), today: TODAY });
+    const s = (await getSubmission(ws, 48230))!;
+    expect(s.state).toBe("underwriter");
+    expect(s.file!.recommendation).toBeNull();
+    expect(s.file!.checks.length).toBeGreaterThan(10);
+  });
+
+  it("carries on from the last finished step after a crash, without paying for it twice", async () => {
+    const c = sample("marlow")!;
+    await deliver(ws, 48231, await sampleEmail(c, new Date()), brokerOf(c).name);
+    await prepare(ws, 48231, "new", { call: failing("reader"), today: TODAY });
+    expect((await getSubmission(ws, 48231))!.state).toBe("failed");
+    // As if the server had died mid-run: the run is still marked as running and has gone quiet.
+    await query("update first_read.runs set state = 'running', beat_at = now() - interval '10 minutes' where ws = $1 and ref = 48231", [ws]);
+    await query("update first_read.submissions set state = 'reading' where ws = $1 and ref = 48231", [ws]);
+    calls.length = 0;
+    await prepare(ws, 48231, "new", { call: fakeAgents, today: TODAY });
+    expect((await getSubmission(ws, 48231))!.state).toBe("underwriter");
+    expect(calls.some((x) => x.agent === "intake")).toBe(false);
+    expect((await listSteps(ws, 48231)).every((s) => s.state === "done")).toBe(true);
+  });
+
+  it("does not run twice when two people open the file at once", async () => {
+    const c = sample("marlow")!;
+    await deliver(ws, 48232, await sampleEmail(c, new Date()), brokerOf(c).name);
+    await Promise.all([prepare(ws, 48232, "new", { call: fakeAgents, today: TODAY }), prepare(ws, 48232, "new", { call: fakeAgents, today: TODAY })]);
+    const runs = await query("select id from first_read.runs where ws = $1 and ref = 48232", [ws]);
+    expect(runs.length).toBeLessThanOrEqual(2);
+    expect((await getSubmission(ws, 48232))!.state).toBe("underwriter");
+  });
+});

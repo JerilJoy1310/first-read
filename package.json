@@ -1,0 +1,48 @@
+{
+  "name": "first-read",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Submission intake and underwriting triage for Tarnfield Commercial Insurance (fictional). Agents do the first read. A person makes every decision.",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "predev": "node scripts/copy-worker.mjs",
+    "dev": "next dev",
+    "prebuild": "node scripts/copy-worker.mjs",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "next typegen && tsc --noEmit",
+    "test": "vitest run",
+    "samples": "python3 samples/make_samples.py",
+    "desk:local": "node --conditions=react-server --import tsx scripts/local-desk.ts"
+  },
+  "dependencies": {
+    "@ai-sdk/gateway": "^4.0.183",
+    "@e965/xlsx": "^0.20.3",
+    "@electric-sql/pglite": "^0.6.4",
+    "@fontsource-variable/public-sans": "^6.0.2",
+    "@fontsource/la-belle-aurore": "^6.0.0",
+    "@vercel/functions": "^4.0.10",
+    "ai": "^7.1.23",
+    "mammoth": "^1.13.1",
+    "next": "^16.5.3",
+    "pdfjs-dist": "^6.5.438",
+    "pg": "^8.23.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "server-only": "^0.0.1",
+    "unpdf": "^3.1.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/pg": "^8.23.1",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "tsx": "^4.23.18",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}

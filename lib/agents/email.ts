@@ -1,0 +1,75 @@
+import { z } from "zod";
+import { str } from "../domain/file";
+import { longDate } from "../domain/format";
+import type { EmailDraft, FileDoc } from "../domain/types";
+import type { AgentResult, CallAgent } from "./model";
+
+const Schema = z.object({
+  subject: z.string(),
+  opening: z.string().describe("One or two short sentences after the greeting"),
+  questions: z.array(z.object({ id: z.string().describe("The id of the item it asks about"), text: z.string().describe("The question or request, one sentence") })).describe("Exactly one per item, most important first"),
+  closing: z.string().describe("One or two short sentences before the sign-off"),
+});
+
+export interface Outstanding {
+  id: string;
+  what: string;
+  detail?: string;
+}
+
+export function outstanding(file: Pick<FileDoc, "missing" | "findings">): Outstanding[] {
+  return [
+    ...file.missing.filter((m) => m.state === "open" || m.state === "asked").map((m) => ({ id: m.id, what: m.ask })),
+    ...file.findings.filter((f) => f.state !== "settled" && f.ask && (f.blocking || f.kind === "undisclosed" || f.kind === "conflict")).map((f) => ({ id: f.id, what: f.ask!, detail: f.detail })),
+  ];
+}
+
+/**
+ * Drafts one email that asks for everything at once. Asking twice is what turns three days into six.
+ * Nothing is sent from here: an assistant reads the draft, changes it if they like, and sends it.
+ */
+export async function emailAgent(call: CallAgent, file: Pick<FileDoc, "facts" | "missing" | "findings" | "broker">, sender: string): Promise<AgentResult<EmailDraft>> {
+  const items = outstanding(file);
+  const first = file.broker.contact.split(" ")[0] || "there";
+  const insured = str(file, "account.insured_name") ?? "the business";
+  const start = str(file, "account.effective_date");
+  const r = await call({
+    agent: "broker email",
+    model: "reader",
+    effort: "low",
+    schema: Schema,
+    instructions: `You draft emails for underwriting assistants at Tarnfield Commercial Insurance to send to insurance brokers. The broker is a professional who sends business to several insurers and answers the one that is easiest to deal with.
+
+Rules:
+- Ask for every item on the list, one question each, and nothing else.
+- Say briefly why when the reason is not obvious, for example when two documents disagree. Say which document says what.
+- Be warm and brief, like a colleague who has read the file properly. No flattery.
+- Do not hint at a decision, a price, how likely a quote is, or what the appetite guide says.
+- Do not promise a date.
+- Plain English. No em dashes, no exclamation marks, no "please do not hesitate".`,
+    prompt: `Broker: ${file.broker.contact}, ${file.broker.name}
+Business: ${insured}
+${start ? `Cover to start: ${longDate(start)}` : "Start date not given"}
+
+Items to ask for:
+${items.map((i) => `${i.id} | ${i.what}${i.detail ? ` | background: ${i.detail}` : ""}`).join("\n")}`,
+  });
+
+  // Code makes sure nothing was dropped or made up.
+  const o = r.output;
+  const asked = o.questions.filter((q) => items.some((i) => i.id === q.id));
+  const forgotten = items.filter((i) => !asked.some((q) => q.id === i.id));
+  const lines = [...asked.map((q) => q.text), ...forgotten.map((i) => `Please send or confirm ${i.what}.`)].map((s) => s.replace(/\s*[—–]\s*/g, ", ").trim());
+  const body = `Hi ${first},
+
+${o.opening.trim()}
+
+${lines.length === 1 ? lines[0] : lines.map((q, n) => `${n + 1}. ${q}`).join("\n")}
+
+${o.closing.trim()}
+
+Kind regards,
+${sender}
+Underwriting, Tarnfield Commercial Insurance`.replace(/[—–]/g, ",");
+  return { ...r, output: { to: file.broker.email, subject: o.subject, body, covers: items.map((i) => i.id) } };
+}
