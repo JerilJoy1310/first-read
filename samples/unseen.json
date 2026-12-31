@@ -1,0 +1,516 @@
+[
+ {
+  "key": "harlan",
+  "ref": 48218,
+  "group": "unseen",
+  "broker": "halden",
+  "subject": "Harlan & Daughters, new business 3/20",
+  "minutes_ago": 0,
+  "body": "Hi team,\n\nAttached is the application and five years of losses for Harlan & Daughters. They make cabinet hardware in Indianapolis. Property and GL for 3/20. Shout if you need anything else.\n\nClaire",
+  "files": [
+   {
+    "name": "HARLAN APPLICATION PACKAGE.pdf",
+    "kind": "application"
+   },
+   {
+    "name": "loss summary NCP44.pdf",
+    "kind": "claims"
+   }
+  ],
+  "account": {
+   "insured_name": "Harlan & Daughters Cabinet Hardware Co",
+   "years_in_business": 38,
+   "annual_revenue": 14250000,
+   "payroll": 3410000,
+   "employees": 61,
+   "effective_date": "2027-03-20",
+   "property_deductible": 10000,
+   "expiring_premium": 58900,
+   "prior_cancellation": "no"
+  },
+  "locations": [
+   {
+    "name": "Morris St",
+    "address": "700 E Morris St",
+    "city": "Indianapolis",
+    "state": "IN",
+    "zip": "46225",
+    "year_built": 1974,
+    "roof_year": 2016,
+    "area_sqft": 48200,
+    "sprinklers": "yes",
+    "building_value": 5150000,
+    "contents_value": 2900000,
+    "bi_value": 1000000,
+    "total_value": 9050000
+   },
+   {
+    "name": "Kentucky Ave",
+    "address": "2210 S Kentucky Ave",
+    "city": "Indianapolis",
+    "state": "IN",
+    "zip": "46221",
+    "year_built": 1961,
+    "roof_year": 2009,
+    "area_sqft": 22000,
+    "sprinklers": "no",
+    "building_value": 1980000,
+    "contents_value": 1450000,
+    "bi_value": null,
+    "total_value": 3430000
+   }
+  ],
+  "lossruns": [
+   {
+    "insurer": "Northgate Casualty",
+    "valued_on": "2026-12-02",
+    "claims": [
+     {
+      "date": "2023-05-17",
+      "type": "water",
+      "incurred": 18240
+     },
+     {
+      "date": "2024-11-03",
+      "type": "slip and fall",
+      "incurred": 4100
+     },
+     {
+      "date": "2025-08-29",
+      "type": "fire",
+      "incurred": 41775.5
+     }
+    ]
+   }
+  ],
+  "truth": {
+   "cls": "machine_shop",
+   "missing": [],
+   "hits": [],
+   "lane": "decide",
+   "decision": "quote",
+   "note": "Complete and inside the guide."
+  }
+ },
+ {
+  "key": "pinecrest",
+  "ref": 48219,
+  "group": "unseen",
+  "broker": "carrow",
+  "subject": "Pinecrest: letter, schedule and losses",
+  "minutes_ago": 0,
+  "body": "Good afternoon,\n\nPlease find Pinecrest attached: our letter, the schedule and the losses.\n\nSimone Achterberg\nCarrow Partners",
+  "files": [
+   {
+    "name": "Pinecrest intro letter.docx",
+    "kind": "cover_note"
+   },
+   {
+    "name": "pinecrest_sov_dec26.csv",
+    "kind": "locations"
+   },
+   {
+    "name": "GPM losses.xlsx",
+    "kind": "claims"
+   }
+  ],
+  "account": {
+   "insured_name": "Pinecrest Senior Living Partners LP",
+   "years_in_business": 28,
+   "annual_revenue": 9600000,
+   "payroll": 1020000,
+   "employees": 14,
+   "effective_date": "2027-04-01",
+   "property_deductible": 25000,
+   "expiring_premium": 171000,
+   "prior_cancellation": "yes",
+   "locations_count": 12
+  },
+  "locations": [
+   {
+    "name": "Oak Hill Medical",
+    "address": "4400 Franklin Pike",
+    "city": "Nashville",
+    "state": "TN",
+    "zip": "37204",
+    "year_built": 1996,
+    "roof_year": 2018,
+    "area_sqft": 21000,
+    "sprinklers": "yes",
+    "building_value": 4200000,
+    "contents_value": 150000,
+    "bi_value": 610000,
+    "total_value": 4960000
+   },
+   {
+    "name": "Harding Dental",
+    "address": "6200 Harding Pike",
+    "city": "Nashville",
+    "state": "TN",
+    "zip": "37205",
+    "year_built": 1988,
+    "roof_year": 2015,
+    "area_sqft": 9800,
+    "sprinklers": "no",
+    "building_value": 1850000,
+    "contents_value": 60000,
+    "bi_value": 280000,
+    "total_value": 2190000
+   },
+   {
+    "name": "Rivergate Imaging",
+    "address": "1900 Gallatin Pike N",
+    "city": "Madison",
+    "state": "TN",
+    "zip": "37115",
+    "year_built": 2004,
+    "roof_year": 2021,
+    "area_sqft": 14500,
+    "sprinklers": "yes",
+    "building_value": 3300000,
+    "contents_value": 90000,
+    "bi_value": 520000,
+    "total_value": 3910000
+   },
+   {
+    "name": "Smyrna Professional",
+    "address": "741 President Pl",
+    "city": "Smyrna",
+    "state": "TN",
+    "zip": "37167",
+    "year_built": 2001,
+    "roof_year": 2019,
+    "area_sqft": 12200,
+    "sprinklers": "yes",
+    "building_value": 2150000,
+    "contents_value": 40000,
+    "bi_value": 300000,
+    "total_value": 2490000
+   },
+   {
+    "name": "Cookeville Clinic",
+    "address": "320 N Oak Ave",
+    "city": "Cookeville",
+    "state": "TN",
+    "zip": "38501",
+    "year_built": 1979,
+    "roof_year": 2012,
+    "area_sqft": 11000,
+    "sprinklers": "no",
+    "building_value": 1900000,
+    "contents_value": 55000,
+    "bi_value": 260000,
+    "total_value": 2215000
+   },
+   {
+    "name": "Chattanooga Medical Plaza",
+    "address": "2205 McCallie Ave",
+    "city": "Chattanooga",
+    "state": "TN",
+    "zip": "37404",
+    "year_built": 1992,
+    "roof_year": 2016,
+    "area_sqft": 27500,
+    "sprinklers": "yes",
+    "building_value": 5400000,
+    "contents_value": 180000,
+    "bi_value": 760000,
+    "total_value": 6340000
+   },
+   {
+    "name": "Asheville Doctors Park",
+    "address": "30 Doctors Dr",
+    "city": "Asheville",
+    "state": "NC",
+    "zip": "28801",
+    "year_built": 1985,
+    "roof_year": 2017,
+    "area_sqft": 16400,
+    "sprinklers": "yes",
+    "building_value": 3150000,
+    "contents_value": 85000,
+    "bi_value": 455000,
+    "total_value": 3690000
+   },
+   {
+    "name": "Hendersonville Dental",
+    "address": "1027 Fleming St",
+    "city": "Hendersonville",
+    "state": "NC",
+    "zip": "28791",
+    "year_built": 1998,
+    "roof_year": 2020,
+    "area_sqft": 7600,
+    "sprinklers": "no",
+    "building_value": 1400000,
+    "contents_value": 45000,
+    "bi_value": 205000,
+    "total_value": 1650000
+   },
+   {
+    "name": "Boone Family Medicine",
+    "address": "148 Hwy 105 Ext",
+    "city": "Boone",
+    "state": "NC",
+    "zip": "28607",
+    "year_built": 2006,
+    "roof_year": null,
+    "area_sqft": 10300,
+    "sprinklers": "yes",
+    "building_value": 2050000,
+    "contents_value": 50000,
+    "bi_value": 290000,
+    "total_value": 2390000
+   },
+   {
+    "name": "Gastonia Specialty",
+    "address": "2555 Court Dr",
+    "city": "Gastonia",
+    "state": "NC",
+    "zip": "28054",
+    "year_built": 2009,
+    "roof_year": null,
+    "area_sqft": 18900,
+    "sprinklers": "yes",
+    "building_value": 4000000,
+    "contents_value": 120000,
+    "bi_value": 565000,
+    "total_value": 4685000
+   },
+   {
+    "name": "Statesville Office",
+    "address": "1410 Davie Ave",
+    "city": "Statesville",
+    "state": "NC",
+    "zip": "28677",
+    "year_built": 1974,
+    "roof_year": 1999,
+    "area_sqft": 8800,
+    "sprinklers": "no",
+    "building_value": 1250000,
+    "contents_value": 30000,
+    "bi_value": 190000,
+    "total_value": 1470000
+   },
+   {
+    "name": "Morganton Clinic",
+    "address": "350 E Parker Rd",
+    "city": "Morganton",
+    "state": "NC",
+    "zip": "28655",
+    "year_built": 1990,
+    "roof_year": 2014,
+    "area_sqft": 9400,
+    "sprinklers": "no",
+    "building_value": 1600000,
+    "contents_value": 40000,
+    "bi_value": 235000,
+    "total_value": 1875000
+   }
+  ],
+  "lossruns": [
+   {
+    "insurer": "Great Plains Mutual",
+    "valued_on": "2026-12-09",
+    "claims": [
+     {
+      "date": "2022-12-24",
+      "type": "water",
+      "incurred": 66250
+     },
+     {
+      "date": "2023-07-08",
+      "type": "slip and fall",
+      "incurred": 22400
+     },
+     {
+      "date": "2024-09-27",
+      "type": "wind",
+      "incurred": 187300
+     },
+     {
+      "date": "2025-05-30",
+      "type": "other",
+      "incurred": 14800
+     },
+     {
+      "date": "2026-08-14",
+      "type": "slip and fall",
+      "incurred": 48500
+     }
+    ]
+   }
+  ],
+  "truth": {
+   "cls": "office",
+   "missing": [],
+   "hits": [
+    "C1",
+    "C4"
+   ],
+   "lane": "refer",
+   "decision": "refer",
+   "note": "Five claims in five years and a refused renewal. The name says senior living, but it is a landlord of small medical offices."
+  }
+ },
+ {
+  "key": "tricounty",
+  "ref": 48220,
+  "group": "unseen",
+  "broker": "westmere",
+  "subject": "Garden center in Mansfield OH",
+  "minutes_ago": 0,
+  "body": "Hi,\n\nNew one for you. This is a photo of the sheet the client filled in for me. Tell me what else you need.\n\nLuis",
+  "files": [
+   {
+    "name": "IMG_4471.jpg",
+    "kind": "application"
+   }
+  ],
+  "account": {
+   "insured_name": "Tri-County Garden Supply LLC",
+   "years_in_business": 19,
+   "annual_revenue": 5870000,
+   "payroll": 890000,
+   "employees": 22,
+   "effective_date": "2027-04-12",
+   "property_deductible": 5000,
+   "prior_cancellation": "no"
+  },
+  "locations": [
+   {
+    "name": "Mansfield",
+    "address": "88 Mill Road",
+    "city": "Mansfield",
+    "state": "OH",
+    "zip": "44905",
+    "year_built": 1999,
+    "roof_year": "?",
+    "area_sqft": 24600,
+    "sprinklers": "no",
+    "building_value": 2350000,
+    "contents_value": 1100000,
+    "bi_value": 400000,
+    "total_value": 3850000
+   }
+  ],
+  "lossruns": [],
+  "truth": {
+   "cls": "retail",
+   "missing": [
+    "claims_history"
+   ],
+   "hits": [],
+   "lane": "ask",
+   "decision": null,
+   "note": "Only the claims report is missing."
+  }
+ },
+ {
+  "key": "larkfinch",
+  "ref": 48221,
+  "group": "unseen",
+  "broker": "orchard",
+  "subject": "Lark & Finch Hospitality, two restaurants in Albany",
+  "minutes_ago": 0,
+  "body": "Hi there,\n\nTwo restaurants in Albany, property and GL from Feb 28. They had a bumpy 2024 on the liability side, but there is now security on the door and a new alcohol training program. No fires and no property losses. The questionnaire and loss history are attached.\n\nThanks,\nBeth",
+  "files": [
+   {
+    "name": "Lark and Finch questionnaire.pdf",
+    "kind": "application"
+   },
+   {
+    "name": "HVM and Empire loss history.pdf",
+    "kind": "claims"
+   }
+  ],
+  "account": {
+   "insured_name": "Lark & Finch Hospitality Group LLC",
+   "years_in_business": 15,
+   "annual_revenue": 6940000,
+   "payroll": 2310000,
+   "employees": 84,
+   "effective_date": "2027-02-28",
+   "property_deductible": 10000,
+   "expiring_premium": 118400,
+   "prior_cancellation": "yes"
+  },
+  "locations": [
+   {
+    "name": "The Finch Room",
+    "address": "212 Lark Street",
+    "city": "Albany",
+    "state": "NY",
+    "zip": "12210",
+    "year_built": 1910,
+    "roof_year": 2013,
+    "area_sqft": 9200,
+    "sprinklers": "?",
+    "building_value": 2900000,
+    "contents_value": 850000,
+    "bi_value": 1200000,
+    "total_value": 4950000
+   },
+   {
+    "name": "Lark Street Grill",
+    "address": "1475 Western Avenue",
+    "city": "Albany",
+    "state": "NY",
+    "zip": "12203",
+    "year_built": 1987,
+    "roof_year": 2020,
+    "area_sqft": 6100,
+    "sprinklers": "no",
+    "building_value": null,
+    "contents_value": 1100000,
+    "bi_value": 900000,
+    "total_value": 2000000
+   }
+  ],
+  "lossruns": [
+   {
+    "insurer": "Hudson Valley Mutual",
+    "valued_on": "2026-11-20",
+    "claims": [
+     {
+      "date": "2023-06-11",
+      "type": "other",
+      "incurred": 95000
+     },
+     {
+      "date": "2024-03-02",
+      "type": "other",
+      "incurred": 250000
+     },
+     {
+      "date": "2024-09-19",
+      "type": "fire",
+      "incurred": 57300
+     }
+    ]
+   },
+   {
+    "insurer": "Empire Surplus Lines",
+    "valued_on": "2026-11-25",
+    "claims": []
+   }
+  ],
+  "truth": {
+   "cls": "restaurant",
+   "missing": [
+    "building_value"
+   ],
+   "hits": [
+    "A1",
+    "C4",
+    "G2"
+   ],
+   "lane": "ask",
+   "decision": "refer",
+   "conflicts": [
+    "fires"
+   ],
+   "note": "Restaurants with 40% of revenue from alcohol and a refused renewal. The email says there were no fires; the claims report shows one."
+  }
+ }
+]

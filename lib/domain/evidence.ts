@@ -53,8 +53,20 @@ export function verify(doc: DocText, type: FieldType, c: Claimed): { source: Sou
   const at = locate(doc, c.quote, said);
   if (!at) return { source, trust: "unfound", doubt: "The words the agent quoted are not in this document." };
   source.page = at.page;
-  if (!supports(type, c.quote!, c.value)) return { source, trust: "unfound", doubt: "The words the agent quoted do not contain this value." };
+  if (!supports(type, c.quote!, c.value)) {
+    // On a form an agent may quote the label and forget the answer. If the answer is right under it, take both.
+    const more = withAnswer(doc.pages.find((p) => p.n === at.page)!.text, c.quote!);
+    if (more && supports(type, more, c.value)) return { source: { ...source, quote: more }, trust: "found", doubt: null };
+    return { source, trust: "unfound", doubt: "The words the agent quoted do not contain this value." };
+  }
   return { source, trust: "found", doubt: null };
+}
+
+/** The quote plus the rest of its line, or the next line if the quote ends one. */
+function withAnswer(text: string, quote: string): string | null {
+  const words = quote.trim().split(/\s+/).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  const m = new RegExp(`${words.join("\\s+")}[^\\S\\n]*(?:\\S[^\\n]*|\\n\\s*[^\\n]+)`, "i").exec(text);
+  return m ? m[0].trim() : null;
 }
 
 /** Does the quote actually contain the value? Only numbers, dates and years can be tested this way. */

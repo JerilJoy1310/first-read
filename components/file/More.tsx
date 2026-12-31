@@ -99,7 +99,7 @@ export function Ask() {
         }
         setBusy(false);
       }}>
-        <input className="input" aria-label="Your question" value={q} onChange={(e) => setQ(e.target.value)} placeholder="How are solvents stored?" minLength={4} required />
+        <input className="input" aria-label="Your question" value={q} onChange={(e) => setQ(e.target.value)} placeholder="What do the papers say about fire protection?" minLength={4} required />
         <button className="btn" disabled={busy || q.trim().length < 4}>{busy ? "Reading" : "Ask"}</button>
       </form>
       {error && <p className="error" style={{ margin: "0 20px 16px" }} role="alert">{error}</p>}

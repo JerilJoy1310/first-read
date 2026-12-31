@@ -12,6 +12,8 @@ export interface Score {
   key: string;
   ref: number;
   name: string;
+  /** In a layout the agents were not built on. */
+  unseen: boolean;
   /** Facts in the papers: how many were read right, read wrong, or not found. */
   facts: { total: number; right: number; wrong: string[]; missed: string[]; invented: string[] };
   missing: { expected: string[]; found: string[]; ok: boolean };
@@ -30,6 +32,7 @@ const LOCATION: (keyof TruthLocation)[] = ["city", "state", "zip", "year_built",
 export function score(c: SampleCase, file: FileDoc, run: { seconds: number; cost: number }): Score {
   const facts: Score["facts"] = { total: 0, right: 0, wrong: [], missed: [], invented: [] };
   const compare = (id: string, type: Parameters<typeof sameValue>[0], truth: string | number | null | undefined, label: string) => {
+    if (truth === "?") return; // the papers can fairly be read either way
     const got = val(file, id);
     if (truth === null || truth === undefined) {
       if (got !== null) facts.invented.push(`${label}: ${got}`);
@@ -72,7 +75,7 @@ export function score(c: SampleCase, file: FileDoc, run: { seconds: number; cost
   if (t.conflicts?.includes("total_value")) special.push({ what: "Saw that the totals and site counts disagree", ok: ["conflict.total_value", "conflict.locations_count"].every((id) => file.findings.some((f) => f.id === id)) });
 
   return {
-    key: c.key, ref: c.ref, name: (c.account.insured_name as string | undefined) ?? c.subject, facts,
+    key: c.key, ref: c.ref, name: (c.account.insured_name as string | undefined) ?? c.subject, unseen: c.group === "unseen", facts,
     missing: { expected: t.missing ?? [], found: missing, ok: same(t.missing ?? [], missing) },
     rules: { expected: t.hits ?? [], found: hits, ok: same(t.hits ?? [], hits) },
     lane: { expected: lane, found: gotLane, ok: lane === gotLane },

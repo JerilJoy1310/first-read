@@ -1,5 +1,6 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
+import { lookAgainAgent } from "./agents/again";
 import { applyGuide, carryOver, gatherFacts, ownSystems, sameName } from "./agents/assemble";
 import { appetiteAgent } from "./agents/appetite";
 import { briefAgent } from "./agents/brief";
@@ -11,13 +12,15 @@ import { readerAgent } from "./agents/reader";
 import { replyAgent } from "./agents/reply";
 import { mediaTypeOf, readDocument } from "./documents/parse";
 import type { DocText } from "./domain/evidence";
+import { field } from "./domain/fields";
 import { totals } from "./domain/file";
 import type { Guide } from "./domain/guide";
 import { KIND_NAME, toCheck, type DocKind, type Reading } from "./domain/merge";
 import { list, plural } from "./domain/format";
 import { personName } from "./domain/people";
 import { sha256, type RecordEvent } from "./domain/record";
-import type { FileDoc, Finding, State } from "./domain/types";
+import { findMissing } from "./domain/rules";
+import type { Fact, FileDoc, Finding, State } from "./domain/types";
 import { currentGuide, getBlob, getSubmission, latestRun, listDocs, listMessages, listSteps, query, record, save, tx, type Doc, type Run } from "./db/store";
 
 export interface Incoming {
@@ -280,6 +283,19 @@ async function readRun(c: Ctx, guide: Guide, version: number, today: string) {
     const checked = g.facts.filter((f) => f.trust === "found" || f.trust === "cell").length;
     return { output: { facts: g.facts, findings: found, broker: own.broker }, note: `${plural(g.facts.length, "fact")}, ${checked} matched to the documents word for word${g.findings.length ? `, ${plural(g.findings.length, "disagreement")}` : ""}` };
   });
+
+  // Before anything is called missing, the papers are read once more for just that.
+  const nowhere = isReply ? [] : findMissing({ facts: sheet.facts, business: null, findings: [] }, guide, today).flatMap((m) => m.factIds).filter((id) => !sheet.facts.some((f) => f.id === id));
+  if (nowhere.length) {
+    const more = await optional(
+      step(c, "again", "second look", "Look again for what nobody found", async () => {
+        const r = await lookAgainAgent(call, { gaps: nowhere, file: sheet, docs: kinds, received: latest.at.toISOString() });
+        const name = (id: string) => field(id.split(".")[0] as Fact["group"], id.split(".").at(-1)!).label.toLowerCase();
+        return { ...r, note: r.output.length ? `Found ${list([...new Set(r.output.map((f) => name(f.id)))])}` : `Not in the papers: ${list([...new Set(nowhere.map(name))])}` };
+      }),
+    );
+    if (more) sheet.facts = [...sheet.facts, ...more];
+  }
 
   // 5. Two agents that read across documents, side by side.
   let business = before?.business ?? null;

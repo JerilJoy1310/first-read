@@ -285,6 +285,20 @@ describe("mistakes the models really made", () => {
     expect(never.file!.findings.find((f) => f.id === "look.special_products")).toMatchObject({ blocking: true, state: "open" });
   });
 
+  it("missing an answer that is on the form, so that the broker is asked for it again", async () => {
+    const lose = bent("reader", (o) => o.account && (o.account = o.account.filter((x: any) => x.key !== "prior_cancellation")));
+    const asked = await go("marlow", 48246, lose);
+    expect(asked.file!.missing.map((m) => m.id)).toEqual(["missing.prior_cancellation"]);
+    const again = await go("marlow", 48247, (async (c) => {
+      const r = await lose(c);
+      const doc = /<document id="(\w+)"[^>]*kind="application"/.exec(String(c.prompt))?.[1];
+      if (c.agent === "second look") Object.assign(r.output as object, { found: [{ id: "account.prior_cancellation", value: "no", doc, page: 1, quote: "No", problem: "none" }] });
+      return r;
+    }) as typeof fakeAgents);
+    expect(again.file!.missing).toEqual([]);
+    expect(again.lane).toBe("decide");
+  });
+
   it("naming the wrong document for a quote that is real", async () => {
     const s = await go("kessler", 48244, bent("appetite", (o) => (o.special_products.doc = "Kessler application.pdf")));
     expect(s.file!.checks.find((c) => c.rule === "G1")!.status).toBe("hit");
@@ -293,7 +307,7 @@ describe("mistakes the models really made", () => {
   it("leaving out the period a claims report covers, and calling a letter's date the age of the business", async () => {
     const s = await go("tolland", 48245, bent("reader", (o) => {
       o.claims_reports?.forEach((r: any) => (r.fields = r.fields.filter((f: any) => !f.key.startsWith("period"))));
-      o.account?.unshift({ key: "years_in_business", value: "2026", quote: "2026", page: 1, doubt: null });
+      o.account?.unshift({ key: "years_in_business", value: "2026", quote: "2026", page: 1, problem: "none" });
     }));
     expect(s.file!.missing).toEqual([]);
     expect(val(s.file!, "account.years_in_business")).toBe(44);

@@ -16,6 +16,7 @@ export default async function Checks() {
   const sum = (f: (s: Score) => number) => papers.reduce((a, s) => a + f(s), 0);
   const total = sum((s) => s.facts.total), right = sum((s) => s.facts.right), invented = sum((s) => s.facts.invented.length);
   const placed = scores.filter((s) => s.lane.ok).length;
+  const fresh = scores.filter((s) => s.unseen);
   const special = scores.flatMap((s) => s.special.map((x) => ({ ...x, name: s.name })));
   const secs = papers.map((s) => s.seconds).sort((a, b) => a - b);
   const cost = papers.length ? sum((s) => s.cost) / papers.length : 0;
@@ -32,7 +33,7 @@ export default async function Checks() {
         {!e ? <p className="sheet empty">The agents have not been scored since the last release. Scores appear a few minutes after one.</p> : (
           <>
             <dl className="figures">
-              <div><dt>Facts read correctly</dt><dd>{((right / Math.max(1, total)) * 100).toFixed(1)}%<small>{right} of {total} names, dates, places and amounts</small></dd></div>
+              <div><dt>Facts read correctly</dt><dd>{right === total ? "100" : ((right / Math.max(1, total)) * 100).toFixed(1)}%<small>{right} of {total} names, dates, places and amounts</small></dd></div>
               <div><dt>Facts made up</dt><dd>{invented}<small>Values given where the papers had none</small></dd></div>
               <div><dt>Sent to the right place</dt><dd>{placed} of {scores.length}<small>Ready, ask, refer, outside the guide or not a submission</small></dd></div>
               <div><dt>Time and cost per file</dt><dd>{secs.length ? `${secs[Math.floor(secs.length / 2)]} s` : ""}<small>Median time. ${cost.toFixed(2)} in model costs on average</small></dd></div>
@@ -43,9 +44,9 @@ export default async function Checks() {
                 <table className="facts">
                   <thead><tr><th>Submission</th><th>Facts</th><th>Missing items</th><th>Guide rules</th><th>Where it went</th><th className="num">Time</th></tr></thead>
                   <tbody>
-                    {scores.map((s) => (
+                    {[...scores.filter((s) => !s.unseen), ...fresh].map((s) => (
                       <tr key={s.key}>
-                        <th scope="row" style={{ color: "var(--ink)" }}>{s.name}</th>
+                        <th scope="row" style={{ color: "var(--ink)" }}>{s.name}{s.unseen && <span className="small quiet" style={{ display: "block", fontWeight: 400 }}>New layout</span>}</th>
                         <td>{s.facts.total ? <>{s.facts.right} of {s.facts.total}{[...s.facts.wrong, ...s.facts.missed.map((m) => `Not found: ${m}`), ...s.facts.invented.map((m) => `Made up: ${m}`)].map((x) => <span key={x} className="small missing" style={{ display: "block", fontWeight: 400 }}>{x}</span>)}</> : <span className="quiet">None to read</span>}</td>
                         <td><Ok ok={s.missing.ok} />{!s.missing.ok && <span className="small quiet" style={{ display: "block" }}>Found {s.missing.found.join(", ") || "none"}; expected {s.missing.expected.join(", ") || "none"}</span>}</td>
                         <td><Ok ok={s.rules.ok} />{!s.rules.ok && <span className="small quiet" style={{ display: "block" }}>Hit {s.rules.found.join(", ") || "none"}; expected {s.rules.expected.join(", ") || "none"}</span>}</td>
@@ -61,7 +62,7 @@ export default async function Checks() {
               <header><h2>The traps</h2><p>Things put in the papers on purpose to catch a careless reader</p></header>
               <ul className="todo">{special.map((x) => <li key={x.what} className="row" style={{ justifyContent: "space-between" }}><span>{x.what}<span className="small quiet" style={{ display: "block" }}>{x.name}</span></span><Ok ok={x.ok} /></li>)}</ul>
             </section>
-            <p className="small quiet" style={{ marginTop: 14 }}>Twelve files are enough to catch a bad release, not to prove a rate. In a pilot this set would be a few hundred of Tarnfield&rsquo;s own past submissions, scored the same way.</p>
+            <p className="small quiet" style={{ marginTop: 14 }}>{fresh.length > 0 && `The ${fresh.length} files marked as a new layout were made after the agents were finished, to see how they cope with papers they were not built on. `}{scores.length} files are enough to catch a bad release, not to prove a rate. In a pilot this set would be a few hundred of Tarnfield&rsquo;s own past submissions, scored the same way.</p>
           </>
         )}
       </div>

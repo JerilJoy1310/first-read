@@ -7,11 +7,11 @@ import type { FileDoc } from "../domain/types";
 import { asPrompt, DATA_NOT_ORDERS } from "./documents";
 import type { Outstanding } from "./email";
 import type { CallAgent } from "./model";
-import { toReading } from "./reader";
+import { PROBLEM, toReading } from "./reader";
 import { factTable } from "./view";
 
 const keys = (g: "account" | "location") => fieldsOf(g).map((f) => f.key) as [string, ...string[]];
-const Read = (g: "account" | "location") => z.object({ key: z.enum(keys(g)), value: z.string().describe("Plain digits in full for money and numbers, YYYY-MM-DD for dates with 0000 for a year the reply does not give, yes or no for yes/no fields"), quote: z.string().describe("Exact words from the reply, copied character for character, with the value in them"), page: z.number(), doubt: z.string().nullable() });
+const Read = (g: "account" | "location") => z.object({ key: z.enum(keys(g)), value: z.string().describe("Plain digits in full for money and numbers, YYYY-MM-DD for dates with 0000 for a year the reply does not give, yes or no for yes/no fields"), quote: z.string().describe("Exact words from the reply, copied character for character, with the value in them"), page: z.number(), problem: PROBLEM });
 
 const Schema = z.object({
   answers: z.array(
@@ -60,7 +60,7 @@ Attached to the reply: ${attachments.join(", ") || "nothing"}`,
   const o = r.output;
   const reading = toReading(reply, "reply", {
     account: o.account,
-    locations: o.locations.map((l) => ({ fields: [{ key: "name", value: l.name, quote: l.name, page: 1, doubt: null }, ...l.fields] })),
+    locations: o.locations.map((l) => ({ fields: [{ key: "name", value: l.name, quote: l.name, page: 1, problem: "none" as const }, ...l.fields] })),
     claims_reports: [],
     notes: o.notes,
     instructions: o.instructions,

@@ -49,14 +49,14 @@ function read(c: Case, prompt: string) {
       const v = c.account[f.key];
       if (v === null || v === undefined || (kind === "cover_note" && f.key !== "effective_date") || (kind === "email" && !["effective_date", "insured_name"].includes(f.key))) continue;
       const q = f.type === "yesno" ? (doc.includes("No") ? "No" : null) : quoteFor(doc, f.type, v);
-      if (q && !(f.type === "number" && Number(v) < 13 && kind !== "application")) out.account.push({ key: f.key, value: String(v), quote: q, page: 1, doubt: null });
+      if (q && !(f.type === "number" && Number(v) < 13 && kind !== "application")) out.account.push({ key: f.key, value: String(v), quote: q, page: 1, problem: "none" });
     }
   }
   const cover = /property and (GL|general liability)/i.exec(doc);
-  if (kind === "email" && cover) out.account.push({ key: "lines_requested", value: "Property and general liability", quote: cover[0], page: 1, doubt: null });
+  if (kind === "email" && cover) out.account.push({ key: "lines_requested", value: "Property and general liability", quote: cover[0], page: 1, problem: "none" });
   if (kind === "locations") {
     for (const l of c.locations) {
-      const fields = fieldsOf("location").filter((f) => (l as any)[f.key] !== null && (l as any)[f.key] !== undefined).map((f) => ({ key: f.key, value: String((l as any)[f.key]), quote: f.type === "yesno" ? "Yes" : quoteFor(doc, f.type, (l as any)[f.key]), page: 1, doubt: null }));
+      const fields = fieldsOf("location").filter((f) => (l as any)[f.key] !== null && (l as any)[f.key] !== undefined).map((f) => ({ key: f.key, value: String((l as any)[f.key]), quote: f.type === "yesno" ? "Yes" : quoteFor(doc, f.type, (l as any)[f.key]), page: 1, problem: "none" }));
       if (c.key === "calder") fields.forEach((f) => f.key === "sprinklers" && (f.quote = "None"));
       out.locations.push({ fields: fields.filter((f) => f.quote) });
     }
@@ -67,7 +67,7 @@ function read(c: Case, prompt: string) {
     if (run) {
       const usd = (iso: string) => (scan ? `${iso.slice(5, 7)}/${iso.slice(8)}/${iso.slice(0, 4)}` : quoteFor(doc, "date", iso));
       out.claims_reports.push({
-        fields: [["insurer", run.insurer], ["valued_on", run.valued_on], ["period_from", run.period_from], ["period_to", run.period_to]].map(([key, value]) => ({ key, value, quote: scan ? value : key === "insurer" ? (doc.match(new RegExp(value, "i"))?.[0] ?? value) : usd(value), page: 1, doubt: null })).filter((x: any) => x.quote),
+        fields: [["insurer", run.insurer], ["valued_on", run.valued_on], ["period_from", run.period_from], ["period_to", run.period_to]].map(([key, value]) => ({ key, value, quote: scan ? value : key === "insurer" ? (doc.match(new RegExp(value, "i"))?.[0] ?? value) : usd(value), page: 1, problem: "none" })).filter((x: any) => x.quote),
         claims: run.claims.map((x: any) => {
           const at = doc.indexOf(usd(x.date)!);
           return { date: x.date, line: x.line, type: x.type, description: x.description, paid: String(x.paid), reserved: String(x.reserved), incurred: String(x.incurred), status: x.status, quote: scan ? `${x.date} ${x.incurred}` : doc.slice(at, doc.indexOf(quoteFor(doc.slice(at + 11), "money", x.incurred)!, at + 11) + 12).split("\n").slice(0, 3).join("\n"), page: 1 };
@@ -101,7 +101,7 @@ function map(c: Case, prompt: string) {
   return {
     sheet: { halden: "Schedule", pike: "Sheet1", carrow: "Statement of Values", westmere: "Values" }[c.broker as string] ?? "Sheet1", holds: "locations", first_row: first, last_row: first + c.locations.length - 1, total_row: total?.[0].row ?? null, in_thousands: /\$000/.test(prompt),
     columns: head.map((h) => ({ column: h.col, means: pike && h.v === "Address" ? "full_address" : (MEANS[h.v.toLowerCase()] ?? "ignore") })),
-    account: c.account.insured_name && rows.some((r) => r[0].v.includes(c.account.insured_name)) ? [{ key: "insured_name", value: c.account.insured_name, quote: c.account.insured_name, page: 1, doubt: null }] : title ? [] : [],
+    account: c.account.insured_name && rows.some((r) => r[0].v.includes(c.account.insured_name)) ? [{ key: "insured_name", value: c.account.insured_name, quote: c.account.insured_name, page: 1, problem: "none" }] : title ? [] : [],
     notes: [], instructions: [],
   };
 }
@@ -125,6 +125,8 @@ export const fakeAgents: CallAgent = async (c) => {
     }
     case "reader":
       return done(p.includes("\nA1: ") || /<page n="1">\nA1: /.test(p) ? map(k, p) : read(k, p));
+    case "second look":
+      return done({ found: [] });
     case "cross-check": {
       const f: unknown[] = [];
       const doc = (q: string) => [...p.matchAll(/<document id="(\w+)"[\s\S]*?<\/document>/g)].find((m) => m[0].includes(q))?.[1] ?? "m1";
@@ -156,8 +158,8 @@ export const fakeAgents: CallAgent = async (c) => {
     case "reply": {
       const items = [...p.slice(0, p.indexOf("What the file says now")).matchAll(/^(\S+) \| /gm)].map((m) => m[1]);
       const reply = body(p.slice(p.indexOf("The reply:")));
-      if (k.key === "delmar") return done({ answers: items.map((id) => ({ id, answered: true, note: "Given." })), account: [], locations: [["Dayton", 1998], ["Toledo", 1984], ["Akron", 1966]].map(([name, y]) => ({ name, fields: [{ key: "year_built", value: String(y), quote: String(y), page: 1, doubt: null }] })), notes: [], instructions: [] });
-      if (k.key === "lakefront") return done({ answers: items.map((id) => ({ id, answered: id !== "ask.P7", note: "Answered in the reply." })), account: [{ key: "locations_count", value: "2", quote: "two sites is right", page: 1, doubt: null }, { key: "total_value_stated", value: "11100000", quote: "$11.1 million", page: 1, doubt: null }], locations: [], notes: [], instructions: [] });
+      if (k.key === "delmar") return done({ answers: items.map((id) => ({ id, answered: true, note: "Given." })), account: [], locations: [["Dayton", 1998], ["Toledo", 1984], ["Akron", 1966]].map(([name, y]) => ({ name, fields: [{ key: "year_built", value: String(y), quote: String(y), page: 1, problem: "none" }] })), notes: [], instructions: [] });
+      if (k.key === "lakefront") return done({ answers: items.map((id) => ({ id, answered: id !== "ask.P7", note: "Answered in the reply." })), account: [{ key: "locations_count", value: "2", quote: "two sites is right", page: 1, problem: "none" }, { key: "total_value_stated", value: "11100000", quote: "$11.1 million", page: 1, problem: "none" }], locations: [], notes: [], instructions: [] });
       return done({ answers: items.map((id) => ({ id, answered: true, note: "Sent." })), account: [], locations: [], notes: reply.includes("AS9100") ? [{ kind: "protection", text: "They have a separate aviation products policy", quote: "separate aviation products policy with a $10 million limit", page: 1 }] : [], instructions: [] });
     }
     default:

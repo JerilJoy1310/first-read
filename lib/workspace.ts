@@ -20,9 +20,13 @@ import { brokerOf, SAMPLES, sampleEmail, type SampleCase } from "./samples";
  */
 
 /** Raise this when prompts, models or samples change: the desk is then prepared again from scratch. */
-export const TEMPLATE_VERSION = 2;
+export const TEMPLATE_VERSION = 3;
 export const TEMPLATE = `template-${TEMPLATE_VERSION}`;
-const EVALUATION = `template-${TEMPLATE_VERSION}-scoring`;
+/** Raise this to score the agents again without preparing the desk again. */
+const SCORING_VERSION = 3;
+const SCORING = `scoring-${SCORING_VERSION}`;
+/** The desk the scoring runs on. Its name starts with "template" so that it is never cleaned up as a visitor's. */
+const EVALUATION = `template-${SCORING}`;
 
 /** What Tarnfield's people had already done before the visitor arrived, in minutes after the email came in. */
 const SCRIPT: Record<string, { after: number; act: (ws: string, ref: number) => Promise<void> }> = {
@@ -59,7 +63,7 @@ export interface SetupStatus {
 export async function setupStatus(): Promise<SetupStatus> {
   const [w] = await query<{ ready: boolean }>("select ready from first_read.workspaces where id = $1", [TEMPLATE]);
   const desk = await query<{ ref: number; sample: string; state: string }>("select ref, sample, state from first_read.submissions where ws = $1 order by ref", [TEMPLATE]);
-  const [e] = await query<{ results: { scores: Score[] } }>("select results from first_read.evaluations where id = $1", [TEMPLATE]);
+  const [e] = await query<{ results: { scores: Score[] } }>("select results from first_read.evaluations where id = $1", [SCORING]);
   return { version: TEMPLATE_VERSION, ready: w?.ready ?? false, desk, scored: e?.results.scores.length ?? 0, of: SAMPLES.length };
 }
 
@@ -110,12 +114,14 @@ async function prepareUntilDone(ws: string, c: SampleCase, call: CallAgent, toda
 
 /** Run every labelled sample through the agents and score them against answers fixed beforehand. */
 export async function runEvaluation(call: CallAgent = callAgent, today?: string): Promise<void> {
-  const [have] = await query("select id from first_read.evaluations where id = $1", [TEMPLATE]);
+  const [have] = await query("select id from first_read.evaluations where id = $1", [SCORING]);
   if (have || !(await claim(EVALUATION))) return;
   await query("insert into first_read.guides (ws, version, body, author) values ($1, 1, $2::jsonb, 'ruth') on conflict do nothing", [EVALUATION, JSON.stringify(FIRST_GUIDE)]);
   const anchor = new Date();
   // Kessler must be on the desk before its twin from the second broker arrives.
-  const first = SAMPLES.filter((c) => !c.truth.duplicate), then = SAMPLES.filter((c) => c.truth.duplicate);
+  // The stand-in used in tests only knows the first set.
+  const set = SAMPLES.filter((c) => c.group !== "unseen" || call === callAgent);
+  const first = set.filter((c) => !c.truth.duplicate), then = set.filter((c) => c.truth.duplicate);
   for (const group of [first, then]) {
     await eachOf(group, 4, async (c) => {
       await deliverOnce(EVALUATION, c, anchor);
@@ -124,17 +130,17 @@ export async function runEvaluation(call: CallAgent = callAgent, today?: string)
     });
   }
   const scores: Score[] = [];
-  for (const c of SAMPLES) {
+  for (const c of set) {
     const [s, run] = [await getSubmission(EVALUATION, c.ref), await latestRun(EVALUATION, c.ref)];
     if (!s?.file || !run?.finished_at) continue;
     const steps = await listSteps(EVALUATION, c.ref, run.id);
     scores.push(score(c, s.file, { seconds: Math.round((run.finished_at.getTime() - run.started_at.getTime()) / 1000), cost: steps.reduce((a, x) => a + x.cost, 0) }));
   }
-  const results = { template: TEMPLATE_VERSION, models: MODELS, scores };
-  await query("insert into first_read.evaluations (id, at, results) values ($1, now(), $2::jsonb) on conflict do nothing", [TEMPLATE, JSON.stringify(results)]);
+  const results = { scoring: SCORING_VERSION, models: MODELS, scores };
+  await query("insert into first_read.evaluations (id, at, results) values ($1, now(), $2::jsonb) on conflict do nothing", [SCORING, JSON.stringify(results)]);
 }
 
-export async function latestEvaluation(): Promise<{ at: Date; results: { template: number; models: typeof MODELS; scores: Score[] } } | null> {
+export async function latestEvaluation(): Promise<{ at: Date; results: { scoring: number; models: typeof MODELS; scores: Score[] } } | null> {
   return ((await query("select at, results from first_read.evaluations order by at desc limit 1"))[0] as never) ?? null;
 }
 

@@ -20,7 +20,7 @@ const config: NextConfig = {
   agentRules: false,
   serverExternalPackages: ["@electric-sql/pglite", "pg"],
   outputFileTracingIncludes: {
-    "/api/**": ["./samples/files/**/*"],
+    "/api/**": ["./samples/files/**/*", "./samples/unseen/**/*"],
     "/file/**": ["./samples/files/**/*"],
   },
   outputFileTracingExcludes: { "/**": ["./node_modules/@electric-sql/**", "./.data/**"] },

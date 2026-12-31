@@ -13,13 +13,17 @@ import type { AgentResult, CallAgent } from "./model";
 const keys = (g: Group) => fieldsOf(g).map((f) => f.key) as [string, ...string[]];
 const guide = (g: Group) => fieldsOf(g).map((f) => `- ${f.key}: ${f.hint}`).join("\n");
 
+/** A closed list, because an agent asked for its doubts in words will explain itself about everything. */
+export const PROBLEM = z.enum(["none", "hard_to_read", "two_values"]).describe("hard_to_read: the print or handwriting could be read another way. two_values: this same document gives two different values for this. Otherwise none, however the document words it");
+const SAY: Record<z.infer<typeof PROBLEM>, string | null> = { none: null, hard_to_read: "Hard to read. Check it against the document.", two_values: "This document gives two different values." };
+
 const Read = (g: Group) =>
   z.object({
     key: z.enum(keys(g)),
     value: z.string().describe("The value. Money and numbers as plain digits in full (31500000, not 31.5M). Dates as YYYY-MM-DD, with 0000 for the year if the document does not give one. yes or no for yes/no questions"),
-    quote: z.string().describe("The exact words in the document that contain this value, copied character for character. Keep it short"),
+    quote: z.string().describe("The exact words in the document that contain this value, copied character for character. Keep it short. On a form, the answer itself, not only its label"),
     page: z.number(),
-    doubt: z.string().nullable().describe("Only when a person should look: this spot is hard to read, or the document gives two different values. One short sentence. Otherwise null"),
+    problem: PROBLEM,
   });
 
 const ReaderSchema = z.object({
@@ -149,7 +153,7 @@ export function toReading(doc: DocText, kind: DocKind, o: ReaderOutput, received
         cells: cells(
           doc,
           "claim",
-          (["date", "line", "type", "description", "paid", "reserved", "incurred", "status"] as const).filter((k) => x[k] !== null).map((k) => ({ key: k, value: String(x[k]), quote: x.quote, page: x.page, doubt: null })),
+          (["date", "line", "type", "description", "paid", "reserved", "incurred", "status"] as const).filter((k) => x[k] !== null).map((k) => ({ key: k, value: String(x[k]), quote: x.quote, page: x.page, problem: "none" as const })),
           received,
         ),
       })),
@@ -159,11 +163,11 @@ export function toReading(doc: DocText, kind: DocKind, o: ReaderOutput, received
   };
 }
 
-type Raw = { key: string; value: string; quote: string; page: number; doubt: string | null };
+type Raw = { key: string; value: string; quote: string; page: number; problem: z.infer<typeof PROBLEM> };
 
 const NAMES = new Set(["insured_name", "insurer", "current_insurer", "name", "address", "city", "mailing_address"]);
 
-function cells(doc: DocText, group: Group, items: Raw[], received: string): Cell[] {
+export function cells(doc: DocText, group: Group, items: Raw[], received: string): Cell[] {
   const types = new Map(fieldsOf(group).map((f) => [f.key, f.type]));
   const year = Number(received.slice(0, 4));
   const out: Cell[] = [];
@@ -172,7 +176,7 @@ function cells(doc: DocText, group: Group, items: Raw[], received: string): Cell
     if (!type) continue;
     if (out.some((c) => c.key === x.key && group !== "claim")) continue;
     let value = parseValue(type, x.value);
-    let doubt = x.doubt;
+    let doubt = SAY[x.problem];
     // "Cover from February 20": the day is in the document, the year is not. An agent would guess it; code works it out.
     const bare = type === "date" ? dayWithoutYear(x.quote) : null;
     if (bare && x.key === "effective_date") value = nextDay(bare, received);
@@ -196,6 +200,8 @@ function cells(doc: DocText, group: Group, items: Raw[], received: string): Cell
       continue;
     }
     if (type === "text" && typeof value === "string") value = calm(value, NAMES.has(x.key) ? "name" : "sentence");
+    if (group === "claim" && x.key === "description") value = String(value).replace(/[\s.,;(-]*\b(open|closed)\b[).\s]*$/i, "").trim() || value; // it has its own column
+    if (x.key === "gl_limits") value = String(value).replace(/\$?\b(\d{5,})\b/g, (_, n: string) => `$${Number(n).toLocaleString("en-US")}`);
     out.push({ key: x.key, value, source: v.source, trust: v.trust, doubt: doubt ?? v.doubt });
   }
   return out;

@@ -84,6 +84,11 @@ describe("the evidence check", () => {
     expect(verify(doc, "money", { value: 41_500_000, quote: "$31,500,000", page: 1 }).trust).toBe("unfound");
     expect(supports("year", "Year built 1998", 1989)).toBe(false);
   });
+  it("takes the answer under a label when an agent quoted only the label", () => {
+    const form: DocText = { ...doc, pages: [{ n: 1, text: "Number of employees\n164\nNumber of locations\n3\nSales tax ID: 12", scanned: false }] };
+    expect(verify(form, "number", { value: 164, quote: "Number of employees", page: 1 })).toMatchObject({ trust: "found", source: { quote: "Number of employees\n164" } });
+    expect(verify(form, "number", { value: 3, quote: "Number of employees", page: 1 }).trust).toBe("unfound"); // not the next answer along
+  });
   it("corrects the page number", () => {
     expect(verify(doc, "money", { value: 18_400_000, quote: "$18.4 million", page: 1 }).source.page).toBe(2);
   });
