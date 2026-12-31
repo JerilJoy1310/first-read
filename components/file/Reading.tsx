@@ -1,6 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { plural } from "@/lib/domain/format";
 
 interface Progress {
   state: string;
@@ -48,7 +49,7 @@ export function Reading({ refNo }: { refNo: number }) {
     <section className="sheet" aria-live="polite">
       <header>
         <h2>{p?.run?.trigger === "reply" ? "The agents are reading the reply" : "The agents are reading the file"}</h2>
-        <p>{secs > 0 ? `${secs} seconds` : "Starting"}</p>
+        <p>{secs > 0 ? plural(secs, "second") : "Starting"}</p>
       </header>
       <ol className="work">
         {(p?.steps ?? []).map((s) => (

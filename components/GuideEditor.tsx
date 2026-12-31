@@ -35,8 +35,8 @@ export function GuideEditor({ guide, version, canEdit, history }: { guide: Guide
     const stop = new AbortController();
     const t = setTimeout(async () => {
       const res = await fetch("/api/guide-test", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(draft), signal: stop.signal }).catch(() => null);
-      if (!res) return;
-      const j = await res.json();
+      const j = await res?.json().catch(() => null); // typing on cancels the check before it
+      if (!res || !j) return;
       if (res.ok) {
         setEffects(j);
         setError("");
