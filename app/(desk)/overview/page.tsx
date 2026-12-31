@@ -8,6 +8,9 @@ import { needSession } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Overview" };
 
+/** What it takes an assistant to prepare one submission by hand, on average. Tarnfield's own estimate. */
+const BY_HAND = 45;
+
 const median = (xs: number[]) => {
   const s = [...xs].sort((a, b) => a - b);
   return s.length ? (s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2) : null;
@@ -23,7 +26,7 @@ export default async function Overview() {
   const answered = subs.filter((s) => s.first_response_at);
   const first = median(answered.map((s) => s.first_response_at!.getTime() - s.received_at.getTime()));
   const straight = subs.filter((s) => s.file!.triage && s.file!.missing.length === 0 && !s.file!.findings.some((f) => f.blocking)).length + subs.filter((s) => s.file!.triage?.lane === "no" && (s.file!.missing.length > 0 || s.file!.findings.some((f) => f.blocking))).length;
-  const final = decisions.filter((d) => d.decision !== "refer");
+  const outside = subs.filter((s) => s.file!.triage?.lane === "no").length;
   const against = decisions.filter((d) => d.against);
 
   const places = [
@@ -54,8 +57,8 @@ export default async function Overview() {
       <dl className="figures">
         <div><dt>Email to prepared file</dt><dd>{span(prepared)}<small>Median, from arrival to a file a person can act on</small></dd></div>
         <div><dt>First response to the broker</dt><dd>{span(first)}<small>Median of {answered.length}. It averages three working days today</small></dd></div>
-        <div><dt>Went straight to an underwriter</dt><dd>{straight} of {subs.length}<small>Nothing for an assistant to key, check or chase</small></dd></div>
-        <div><dt>Decided as the agents recommended</dt><dd>{decisions.length - against.length} of {decisions.length}<small>{plural(final.length, "final decision")}, every one by a person</small></dd></div>
+        <div><dt>Went straight to an underwriter</dt><dd>{straight} of {subs.length}<small>Nothing to key, check or chase. By hand, about {Math.round((straight * BY_HAND) / 60)} hours at {BY_HAND} minutes each</small></dd></div>
+        <div><dt>Outside the guide</dt><dd>{outside} of {subs.length}<small>Found before anyone typed a word. Today it comes after keying</small></dd></div>
       </dl>
       <div className="two">
         <section className="sheet">
@@ -70,12 +73,12 @@ export default async function Overview() {
           </tbody></table>
         </section>
         <section className="sheet">
-          <header><h2>Where people disagreed</h2><p>Each one is a reason to look at the guide</p></header>
+          <header><h2>Where people disagreed</h2><p>{decisions.length - against.length} of {decisions.length} decisions matched the agents</p></header>
           {against.length ? (
             <ul className="todo">{against.map((d) => {
               const s = subs.find((x) => x.ref === d.ref);
-              return <li key={d.id}><p className="q"><Go className="link" href={`/file/${d.ref}/record`}>{s?.insured ?? d.ref}</Go></p><p><span className="by-person">{personName(d.by_person)}:</span> {d.against_reason}</p></li>;
-            })}</ul>
+              return <li key={d.id}><p className="q"><Go className="link" href={`/file/${d.ref}/record`}>{s?.insured ?? d.ref}</Go></p><p>The agents said {s?.file?.recommendation?.decision ?? s?.file?.recommendation?.leaning}. {personName(d.by_person)} {d.decision === "quote" ? "quoted" : d.decision === "decline" ? "declined" : "referred it"}. <span className="by-person">What they missed:</span> {d.against_reason}</p></li>;
+            })}<li><p className="small quiet">Each one is a reason to look at the guide. Nothing here changes it by itself.</p></li></ul>
           ) : <p className="empty">Nobody has decided against the agents yet. When someone does, what they say the agents missed appears here.</p>}
         </section>
         <section className="sheet">

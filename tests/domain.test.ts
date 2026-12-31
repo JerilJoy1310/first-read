@@ -162,11 +162,16 @@ describe("the rules engine", () => {
     expect(r.missing).toHaveLength(1);
     expect(r.triage.lane).toBe("no");
   });
-  it("routes by authority: total, single location, and referral rules", () => {
-    expect(judge(good([], [loc(1, { total_value: 11_000_000 }), loc(2, { total_value: 11_000_000 })])).triage).toMatchObject({ lane: "refer", route: "priya" });
-    expect(judge(good([], [loc(1, { total_value: 13_000_000 })])).triage).toMatchObject({ lane: "refer", level: 2 });
-    expect(judge(good([], [1, 2, 3, 4].map((i) => loc(i, { total_value: 24_000_000 })))).triage).toMatchObject({ route: "ruth", level: 3 });
-    expect(judge(good([], [loc(1, { flood_zone: "AE" })])).triage).toMatchObject({ lane: "refer", level: 2 });
+  it("sends a file to whoever may quote its size: up to $10m, up to $50m, and above", () => {
+    const at = (...values: number[]) => judge(good([], values.map((v, i) => loc(i + 1, { total_value: v })))).triage;
+    expect(at(10_000_000)).toMatchObject({ lane: "decide", route: "owen", level: 1, levelReasons: [] });
+    expect(at(10_000_001)).toMatchObject({ lane: "decide", route: "priya", level: 2 });
+    expect(at(24_000_000, 24_000_000)).toMatchObject({ lane: "decide", route: "priya", because: "Complete and inside the guide. $48m in total is above an underwriter's limit of $10m." });
+    expect(at(24_000_000, 24_000_000, 24_000_000)).toMatchObject({ lane: "decide", route: "ruth", level: 3, allowed: ["quote", "decline"], levelReasons: ["$72m in total is above a senior underwriter's limit of $50m."] });
+  });
+  it("refers an exception to the guide whatever its size", () => {
+    expect(judge(good([], [loc(1, { flood_zone: "AE", total_value: 900_000 })])).triage).toMatchObject({ lane: "refer", route: "priya", allowed: ["refer", "decline"] });
+    expect(judge(good([], [loc(1, { flood_zone: "AE", total_value: 24_000_000 }), loc(2, { total_value: 24_000_000 }), loc(3, { total_value: 24_000_000 })])).triage).toMatchObject({ lane: "refer", route: "ruth" });
   });
   it("applies the older-building rule with its roof exception", () => {
     expect(judge(good([], [loc(1, { year_built: 1966, roof_year: 2019 })])).hits).toEqual([]);
@@ -194,6 +199,8 @@ describe("authority", () => {
     const big = good([], [loc(1, { total_value: 11e6 }), loc(2, { total_value: 11e6 })]);
     expect(may("owen", big)).toMatchObject({ quote: { ok: false }, decline: { ok: true }, refer: { ok: true } });
     expect(may("priya", big).quote.ok).toBe(true);
+    const huge = good([], [1, 2, 3].map((i) => loc(i, { total_value: 24e6 })));
+    expect([may("priya", huge).quote.ok, may("ruth", huge).quote.ok]).toEqual([false, true]);
   });
   it("lets only the CUO make an exception to a decline", () => {
     const fires = good([...claim(1, "2023-06-21", "fire", 1), ...claim(2, "2024-03-14", "fire", 1)]);

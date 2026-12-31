@@ -1,4 +1,5 @@
 import { askAgent } from "@/lib/agents/ask";
+import { agentsHeld } from "@/lib/approval";
 import { callAgent } from "@/lib/agents/model";
 import { getSubmission, listDocs, record, tx } from "@/lib/db/store";
 import { useRun as countRun } from "@/lib/limits";
@@ -15,6 +16,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ ref: st
   if (question.length < 4) return Response.json({ error: "Type a question." }, { status: 400 });
   const sub = await getSubmission(s.ws, ref);
   if (!sub?.file) return Response.json({ error: "This file has not been prepared yet." }, { status: 404 });
+  const held = await agentsHeld(s.ws);
+  if (held) return Response.json({ error: held }, { status: 409 });
   const over = await countRun(s.ws);
   if (over) return Response.json({ error: over }, { status: 429 });
   try {

@@ -87,7 +87,8 @@ export function score(c: SampleCase, file: FileDoc, run: { seconds: number; cost
   const gotLane = file.kind === "other" ? "other" : (file.triage?.lane ?? "");
   const r = file.recommendation;
   // While questions are open the agents may only lean, so a lean is what is compared.
-  const decision = file.kind === "other" ? null : (r?.decision ?? (file.triage && file.triage.level > 1 ? "refer" : r?.leaning === "unclear" ? null : (r?.leaning ?? null)));
+  const refers = file.checks.some((x) => x.status === "hit" && x.outcome === "refer");
+  const decision = file.kind === "other" ? null : (r?.decision ?? (refers ? "refer" : r?.leaning === "unclear" ? null : (r?.leaning ?? null)));
   const want = t.decision ?? null;
 
   const special: Score["special"] = [];

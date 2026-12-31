@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Live } from "@/components/Live";
 import { Go } from "@/components/Go";
+import { PickOne } from "@/components/PickOne";
 import { query } from "@/lib/db";
 import { listDecisions, listSubmissions } from "@/lib/db/store";
 import { clock, plural } from "@/lib/domain/format";
@@ -40,6 +41,7 @@ export default async function Records({ searchParams }: { searchParams: Promise<
     open: (r) => !decisions.some((d) => d.ref === r && d.decision !== "refer"),
   };
   const decidedAt = (ref: number) => decisions.filter((d) => d.ref === ref).at(-1)?.at.getTime() ?? 0;
+  const closed = subs.filter((s) => s.state === "decided").map((s) => s.ref);
   const list = subs.filter((s) => s.file?.kind === "submission").filter((s) => (test[show] ?? test[""])(s.ref)).sort((a, b) => decidedAt(b.ref) - decidedAt(a.ref));
 
   return (
@@ -54,6 +56,7 @@ export default async function Records({ searchParams }: { searchParams: Promise<
       </div>
       <nav className="row" aria-label="Show" style={{ marginBottom: 14 }}>
         {ASKS.map((a) => <Go key={a.key} href={a.key ? `/records?show=${a.key}` : "/records"} className="btn small" aria-current={show === a.key ? "page" : undefined} style={show === a.key ? { borderColor: "var(--ink)", boxShadow: "inset 0 0 0 1px var(--ink)" } : undefined}>{a.label}</Go>)}
+        <span style={{ marginLeft: "auto" }}><PickOne refs={closed} /></span>
       </nav>
       <section className="sheet">
         {list.length ? (

@@ -76,15 +76,15 @@ export function GuideEditor({ guide, version, canEdit, history }: { guide: Guide
           </section>
         ))}
         <section className="sheet">
-          <header><h2>Who can quote what</h2><p>The server enforces these limits on every decision</p></header>
+          <header><h2>Who can quote what</h2><p>Tarnfield&rsquo;s own limits, checked again on every decision</p></header>
           <div className="scroll">
             <table className="facts">
-              <thead><tr><th>Level</th><th>Total for one business</th><th>At one location</th><th>Can quote referrals</th><th>Can make exceptions</th></tr></thead>
+              <thead><tr><th>Level</th><th>Total insured value up to</th><th>Can quote what the guide refers</th><th>Can make an exception</th></tr></thead>
               <tbody>
                 {draft.authority.map((a) => (
                   <tr key={a.level}>
                     <th scope="row" style={{ color: "var(--ink)" }}>{a.title}</th>
-                    {(["maxTotal", "maxLocation"] as const).map((k) => <td key={k}>{a[k] === null ? "No limit" : canEdit ? <Param name={k} value={a[k]!} on={(v) => edit((g) => { g.authority.find((x) => x.level === a.level)![k] = v as number; })} /> : money(a[k])}</td>)}
+                    <td>{a.maxTotal === null ? "No limit" : canEdit ? <Param name="maxTotal" value={a.maxTotal} on={(v) => edit((g) => { g.authority.find((x) => x.level === a.level)!.maxTotal = v as number; })} /> : money(a.maxTotal)}</td>
                     <td>{a.clearsReferrals ? "Yes" : "No"}</td>
                     <td>{a.makesExceptions ? "Yes" : "No"}</td>
                   </tr>

@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
+import { SignRelease } from "@/components/SignRelease";
+import { listApprovals, mayStop, RELEASE } from "@/lib/approval";
 import { FIELDS } from "@/lib/domain/fields";
-import { list, longDate } from "@/lib/domain/format";
+import { clock, list, longDate } from "@/lib/domain/format";
 import { FIRST_GUIDE } from "@/lib/domain/guide";
+import { person as who, personName } from "@/lib/domain/people";
 import type { Score } from "@/lib/evaluate";
 import { needSession } from "@/lib/session";
 import { latestEvaluation } from "@/lib/workspace";
@@ -10,8 +13,10 @@ export const metadata: Metadata = { title: "Agent checks" };
 
 /** How well the agents read, measured on papers where the right answer was fixed beforehand. */
 export default async function Checks() {
-  await needSession();
-  const e = await latestEvaluation();
+  const { ws, person } = await needSession();
+  const [e, signed] = await Promise.all([latestEvaluation(), listApprovals(ws)]);
+  const last = signed[0];
+  const running = last?.action === "approved" && last.release === RELEASE;
   const scores = e?.results.scores ?? [];
   const papers = scores.filter((s) => s.facts.total > 0);
   const sum = (f: (s: Score) => number) => papers.reduce((a, s) => a + f(s), 0);
@@ -27,7 +32,7 @@ export default async function Checks() {
       <div className="page-head">
         <div>
           <h1>How well the agents read</h1>
-          <p>Before a change to a model or an instruction goes live, the agents read a set of submissions whose right answers were written down first. These are the latest scores.</p>
+          <p>The agents read a set of submissions whose right answers were written down first. A change to a model or an instruction is a new release: it is scored here first, and reads no real submission until the compliance lead has approved it.</p>
         </div>
       </div>
       {!e ? <p className="sheet empty">The agents have not been scored since the last release. Scores appear a few minutes after one.</p> : (
@@ -38,6 +43,24 @@ export default async function Checks() {
             <div><dt>Sent to the right place</dt><dd>{placed} of {scores.length}<small>Ready, ask, refer, outside the guide or not a submission</small></dd></div>
             <div><dt>Time and cost per file</dt><dd>{secs.length ? `${secs[Math.floor(secs.length / 2)]} s` : ""}<small>Median time. ${cost.toFixed(2)} in model costs on average</small></dd></div>
           </dl>
+          <section className={`sheet decide${running ? "" : " stopped"}`} style={{ marginTop: 16 }} id="approval">
+            <header><h2>{running ? "Approved for use" : last?.action === "stopped" ? "Stopped" : "Waiting for approval"}</h2><p>Release {RELEASE} of the agents</p></header>
+            <div className="pad stack">
+              {signed.slice(0, 3).map((a, i) => (
+                <div className="signed" key={a.n} style={i ? { borderTop: "1px solid var(--rule)", paddingTop: 12 } : undefined}>
+                  <div>
+                    {(i > 0 || !running) && <p><strong>{a.action === "approved" ? `Approved release ${a.release}` : "Stopped the agents"}</strong></p>}
+                    <p style={{ maxWidth: "62ch" }}>{a.note}</p>
+                  </div>
+                  <div style={{ textAlign: "right" }}>
+                    <span className="signature">{personName(a.by_person)}</span>
+                    <p className="small quiet">{who(a.by_person)?.title}, {clock(a.at)}</p>
+                  </div>
+                </div>
+              ))}
+              <SignRelease running={running} release={RELEASE} mayStop={mayStop(person)} mayApprove={person.role === "compliance"} />
+            </div>
+          </section>
           <section className="sheet" style={{ marginTop: 16 }}>
             <header><h2>File by file</h2><p>Scored {longDate(e.at.toISOString())} with {e.results.models.reader.split("/").pop()} reading and {e.results.models.analyst.split("/").pop()} weighing</p></header>
             <div className="scroll">

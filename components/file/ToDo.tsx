@@ -57,7 +57,7 @@ export function ToDo() {
       {f.draft && v.state === "assistant" && !duplicate && <Draft />}
       {!duplicate && (
         <div className="pad row" style={{ borderTop: "1px solid var(--rule)", justifyContent: "space-between" }}>
-          <p className="small quiet" style={{ maxWidth: "48ch" }}>{left ? `You can pass it on now if ${to} should see it as it is. What is missing goes with it.` : "Passing it on also creates the record in the policy system, with nothing retyped."}</p>
+          <p className="small quiet" style={{ maxWidth: "48ch" }}>{left ? `You can pass it on now if ${to} should see it as it is. What is missing goes with it.` : `${f.triage && f.triage.level > 1 && f.triage.lane !== "no" ? `${f.triage.levelReasons[0]} So it goes to ${to}.` : `${to} can decide it as it is.`} Nothing is retyped: the policy system gets its record when the decision is made.`}</p>
           <button className={left ? "btn" : "btn primary"} disabled={busy} onClick={() => run(() => passOnAction(v.ref))}>Pass to {to}</button>
         </div>
       )}

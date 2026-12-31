@@ -3,6 +3,7 @@ import { Live } from "@/components/Live";
 import { Go } from "@/components/Go";
 import { notFound } from "next/navigation";
 import { PrintButton } from "@/components/PrintButton";
+import { listApprovals } from "@/lib/approval";
 import { getSubmission, guideAt, listDecisions, listDocs, listEvents, listSteps } from "@/lib/db/store";
 import { field } from "@/lib/domain/fields";
 import { locationName } from "@/lib/domain/file";
@@ -31,7 +32,8 @@ export default async function RecordPage({ params }: Props) {
   const s = Number.isInteger(ref) ? await getSubmission(ws, ref) : null;
   if (!s?.file) notFound();
   const f = s.file;
-  const [docs, events, decisions, steps, guide] = await Promise.all([listDocs(ws, ref), listEvents(ws, ref), listDecisions(ws, ref), listSteps(ws, ref), guideAt(ws, f.guideVersion)]);
+  const [docs, events, decisions, steps, guide, signed] = await Promise.all([listDocs(ws, ref), listEvents(ws, ref), listDecisions(ws, ref), listSteps(ws, ref), guideAt(ws, f.guideVersion), listApprovals(ws)]);
+  const release = signed.find((a) => a.action === "approved" && a.at <= s.received_at) ?? signed.at(-1);
   const broken = firstBreak(ref, events);
   const sealed = decisions.every((d) => sha256(canonical(d.snapshot)) === d.snapshot_sha256);
   const agents = [...new Map(steps.filter((x) => x.model && x.state === "done").map((x) => [x.agent, x.model!])).entries()];
@@ -90,7 +92,7 @@ export default async function RecordPage({ params }: Props) {
           </table>
         </>
       ) : <p>The briefing agent did not produce a recommendation for this file.</p>}
-      <p className="small quiet" style={{ marginTop: 8 }}>Models used: {agents.map(([a, m]) => `${a} (${m})`).join(", ") || "none"}. The agents cannot decide, send an email or change a policy.</p>
+      <p className="small quiet" style={{ marginTop: 8 }}>Models used: {agents.map(([a, m]) => `${a} (${m})`).join(", ") || "none"}. {release && `${personName(release.by_person)} approved release ${release.release} of the agents on ${longDate(release.at.toISOString())}. `}The agents cannot decide, send an email or change a policy.</p>
 
       <h2>How it measured against the guide</h2>
       <p className="quiet small">Appetite guide version {f.guideVersion}, checked by fixed rules.</p>

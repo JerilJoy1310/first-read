@@ -7,6 +7,6 @@ grant select, insert, update on
   first_read.documents, first_read.runs, first_read.steps, first_read.policy_records,
   first_read.evaluations, first_read.usage_days
 to first_read_app;
-grant select, insert on first_read.events, first_read.decisions to first_read_app;
+grant select, insert on first_read.events, first_read.decisions, first_read.approvals to first_read_app;
 revoke all on function first_read.purge_workspaces(text) from public;
 grant execute on function first_read.purge_workspaces(text) to first_read_app;

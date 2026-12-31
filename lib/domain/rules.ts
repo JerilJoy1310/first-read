@@ -243,24 +243,15 @@ export function findMissing(file: Input, guide: Guide, today: string, before: Mi
 export function decideLane(file: Input, guide: Guide, checks: Check[], missing: Missing[]): Triage {
   const hits = (o: Check["outcome"]) => checks.filter((c) => c.status === "hit" && c.outcome === o);
   const declines = hits("decline"), refers = hits("refer");
-  const t = totals(file);
-  const levelReasons: string[] = [];
-  let level: 1 | 2 | 3 = 1;
-  for (const a of guide.authority) {
-    const overTotal = a.maxTotal !== null && (t.insuredValue ?? 0) > a.maxTotal;
-    const overLoc = a.maxLocation !== null && (t.largestLocation?.value ?? 0) > a.maxLocation;
-    if (!overTotal && !overLoc) {
-      level = Math.max(level, a.level) as 1 | 2 | 3;
-      break;
-    }
-    const who = a.level === 1 ? "an underwriter's" : `a ${a.title.toLowerCase()}'s`;
-    if (overTotal) levelReasons.push(`${money(t.insuredValue)} in total is above ${who} limit of ${money(a.maxTotal)}.`);
-    else levelReasons.push(`${t.largestLocation!.name}, at ${money(t.largestLocation!.value)}, is above ${who} limit of ${money(a.maxLocation)} for one location.`);
-    level = Math.min(3, a.level + 1) as 1 | 2 | 3;
-  }
+
+  // Size decides who may quote it. A rule that says refer needs someone senior, whatever the size.
+  const total = totals(file).insuredValue ?? 0;
+  const enough = guide.authority.findIndex((a) => a.maxTotal === null || total <= a.maxTotal);
+  const below = guide.authority[enough - 1];
+  const levelReasons = below ? [`${money(total)} in total is above ${below.level === 1 ? "an underwriter's" : `a ${below.title.toLowerCase()}'s`} limit of ${money(below.maxTotal)}.`] : [];
+  let level = guide.authority[enough].level;
   if (refers.length) {
-    const clears = guide.authority.find((a) => a.clearsReferrals)?.level ?? 3;
-    level = Math.max(level, clears) as 1 | 2 | 3;
+    level = Math.max(level, guide.authority.find((a) => a.clearsReferrals)?.level ?? 3) as 1 | 2 | 3;
     levelReasons.push(...refers.map((c) => c.found));
   }
 
@@ -272,14 +263,15 @@ export function decideLane(file: Input, guide: Guide, checks: Check[], missing: 
   if (declines.length) {
     return { lane: "no", because: declines.map((c) => c.found).join(" "), allowed: ["decline"], level: 3, levelReasons: declines.map((c) => c.found), route: atLevel(1).id };
   }
-  const allowed: Decision[] = level > 1 ? ["refer", "decline"] : ["quote", "refer", "decline"];
+  // What the briefing agent may recommend to the person the file goes to. Nobody is above the top level.
+  const allowed: Decision[] = refers.length ? ["refer", "decline"] : level === 3 ? ["quote", "decline"] : ["quote", "refer", "decline"];
   if (open.length + settle.length) {
     const names = new Set(file.facts.filter((x) => ["insured_name", "name", "city"].includes(x.key)).flatMap((x) => String(x.value).split(/\W+/)));
     const parts = [...open.map((m) => (m.where.length ? `${m.label.toLowerCase()} for ${list(m.where)}` : m.label.toLowerCase())), ...settle.map((x) => lowerFirst(x.title, names))];
     return { lane: "ask", because: `Still open: ${parts.join("; ")}.`, allowed, level, levelReasons, route: "maya" };
   }
-  if (level > 1) return { lane: "refer", because: levelReasons.join(" "), allowed, level, levelReasons, route: atLevel(level).id };
-  return { lane: "decide", because: "Complete, inside the guide and inside an underwriter's authority.", allowed, level, levelReasons, route: atLevel(1).id };
+  if (refers.length) return { lane: "refer", because: levelReasons.join(" "), allowed, level, levelReasons, route: atLevel(level).id };
+  return { lane: "decide", because: level > 1 ? `Complete and inside the guide. ${levelReasons[0]}` : "Complete, inside the guide and inside an underwriter's authority.", allowed, level, levelReasons, route: atLevel(level).id };
 }
 
 /** Lower the first letter unless the word is a name or an abbreviation. */

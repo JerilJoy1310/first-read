@@ -3,7 +3,8 @@
  *
  * The guide is stored in the database and versioned. The Chief Underwriting Officer can change
  * the numbers in the app and see which files would be treated differently before publishing.
- * This file holds the first version, which is our assumption about what the client's guide says.
+ * This file holds the first version. Tarnfield gave us the authority limits. It has no written figures for
+ * the rest and asked us to write our own, so the rules and types of business below are our assumption.
  */
 
 export type RuleId = "A1" | "A2" | "A3" | "P1" | "P2" | "P3" | "P4" | "P5" | "P6" | "P7" | "G1" | "G2" | "C1" | "C2" | "C3" | "C4";
@@ -31,8 +32,8 @@ export interface BusinessClass {
 export interface Authority {
   level: 1 | 2 | 3;
   title: string;
+  /** The most this person may quote for one business: total insured value. */
   maxTotal: number | null;
-  maxLocation: number | null;
   /** May quote a file the guide says must be referred. */
   clearsReferrals: boolean;
   /** May quote a file the guide says to decline. */
@@ -117,9 +118,9 @@ export const FIRST_GUIDE: Guide = {
     { code: "not_listed", name: "Not in the guide", covers: "Use only when nothing else fits", appetite: "refer" },
   ],
   authority: [
-    { level: 1, title: "Underwriter", maxTotal: 20_000_000, maxLocation: 12_000_000, clearsReferrals: false, makesExceptions: false },
-    { level: 2, title: "Senior underwriter", maxTotal: 75_000_000, maxLocation: 30_000_000, clearsReferrals: true, makesExceptions: false },
-    { level: 3, title: "Chief Underwriting Officer", maxTotal: null, maxLocation: null, clearsReferrals: true, makesExceptions: true },
+    { level: 1, title: "Underwriter", maxTotal: 10_000_000, clearsReferrals: false, makesExceptions: false },
+    { level: 2, title: "Senior underwriter", maxTotal: 50_000_000, clearsReferrals: true, makesExceptions: false },
+    { level: 3, title: "Chief Underwriting Officer", maxTotal: null, clearsReferrals: true, makesExceptions: true },
   ],
   required: {
     account: ["insured_name", "operations", "annual_revenue", "payroll", "effective_date", "lines_requested", "prior_cancellation"],

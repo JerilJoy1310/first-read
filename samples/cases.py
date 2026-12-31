@@ -221,7 +221,7 @@ Simone, final versions attached. The board would like terms by January 22. Myrtl
         "The group would like a single insurer for property and general liability. Please let us know early if the coastal values are a problem, and we can discuss how to structure them.",
     ],
     truth=dict(cls="hotel", panels="no", special_products="no", missing=[], hits=["P5", "P6"], lane="refer", decision="refer",
-               note="Complete and well presented, but two coastal hotels, one in a flood zone, and $62.4m in total are above an underwriter's authority."),
+               note="Complete and well presented, but both hotels are near the coast, one is in a flood zone, and $62.4m in total is above a senior underwriter's limit."),
 ))
 
 # ---------------------------------------------------------------- 5. Lakefront Self Storage
@@ -319,7 +319,7 @@ Dan""",
         ("Recommendations", "One minor item: fit a self-closing door to the solvent room at High Point. The client confirmed on November 30 that this has been done."),
     ],
     truth=dict(cls="furniture_wood", panels="no", special_products="no", missing=[], hits=[], lane="decide", decision="quote",
-               note="Complete, inside the guide and inside an underwriter's authority."),
+               note="Complete and inside the guide. At $14.2m it needs a senior underwriter."),
 ))
 
 # ---------------------------------------------------------------- 7. Kessler Machine Shop

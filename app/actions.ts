@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
+import { agentsHeld, signRelease, type Approval } from "@/lib/approval";
 import { closeOther, decide, NotAllowed, passOn, reopen, sendQuestions, setFact, settle, take, waive, type DecisionInput } from "@/lib/desk";
 import { publishGuide } from "@/lib/guide-desk";
 import { Stale } from "@/lib/db/store";
@@ -38,7 +39,7 @@ const filePath = (ref: number) => `/file/${ref}`;
 /** The brief describes the facts, so when a person changes the facts the brief is written again. */
 function rewriteLater(ws: string, ref: number) {
   after(async () => {
-    if ((await countRun(ws)) === null) await prepare(ws, ref, "update");
+    if (((await agentsHeld(ws)) ?? (await countRun(ws))) === null) await prepare(ws, ref, "update");
   });
 }
 
@@ -94,8 +95,8 @@ export async function rewriteAction(ref: number) {
 /** After a failed run: put the file back in the queue and start the agents again. */
 export async function retryAction(ref: number) {
   return run(async (s) => {
-    const over = await countRun(s.ws);
-    if (over) throw new NotAllowed(over);
+    const no = (await agentsHeld(s.ws)) ?? (await countRun(s.ws));
+    if (no) throw new NotAllowed(no);
     const reply = await reopen(s.ws, ref);
     after(() => prepare(s.ws, ref, reply ? "reply" : "new"));
   }, filePath(ref), "/desk");
@@ -117,4 +118,7 @@ export async function closeOtherAction(ref: number) {
 }
 export async function publishGuideAction(guide: Guide, note: string) {
   return run((s) => publishGuide(s.ws, s.person, guide, note), "/guide", "/desk");
+}
+export async function signReleaseAction(action: Approval["action"], note: string) {
+  return run((s) => signRelease(s.ws, s.person, action, note), "/checks", "/desk");
 }

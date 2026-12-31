@@ -60,12 +60,11 @@ export function validGuide(next: Guide, base: Guide): Guide {
   for (const a of out.authority) {
     const n = next.authority.find((x) => x.level === a.level);
     if (!n || a.level === 3) continue;
-    for (const k of ["maxTotal", "maxLocation"] as const) {
-      const num = Number(n[k]);
-      if (!Number.isFinite(num) || num <= 0) throw new NotAllowed(`The ${a.title.toLowerCase()} limits need a number.`);
-      a[k] = num;
-    }
+    const num = Number(n.maxTotal);
+    if (!Number.isFinite(num) || num <= 0) throw new NotAllowed(`The ${a.title.toLowerCase()} limit needs a number.`);
+    a.maxTotal = num;
   }
+  if (out.authority[0].maxTotal! >= out.authority[1].maxTotal!) throw new NotAllowed("A senior underwriter's limit must be above an underwriter's.");
   return out;
 }
 

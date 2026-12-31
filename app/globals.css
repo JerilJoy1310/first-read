@@ -204,6 +204,8 @@ label.field > small { display: block; color: var(--pencil); font-size: 13.5px; m
 /* Decision */
 .decide { border: 2px solid var(--pen); }
 .decide > header { background: var(--pen-soft); border-bottom-color: #c4d0f4; }
+.decide.stopped { border-color: var(--stamp); }
+.decide.stopped > header { background: var(--stamp-soft); border-bottom-color: #f0c9c5; }
 .options { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 .option { border: 1.5px solid var(--rule-strong); border-radius: var(--r); padding: 11px 13px; cursor: pointer; display: block; position: relative; }
 .option:hover { border-color: var(--ink); }

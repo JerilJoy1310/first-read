@@ -128,7 +128,7 @@ async function addOutgoing(q: Q, s: Submission & { file: FileDoc }, p: Person, k
   await q("insert into first_read.messages (ws, ref, id, direction, kind, from_name, from_email, to_email, subject, body, at, by_person) values ($1,$2,$3,'out',$4,$5,$6,$7,$8,$9,now(),$10)", [s.ws, s.ref, `m${n + 1}`, kind, p.name, `${p.name.toLowerCase().replace(/\s+/g, ".")}@tarnfield.example`, s.file.broker.email, m.subject, m.body, p.id]);
 }
 
-/** The assistant has done their part. The file and its facts go to the policy system and on to an underwriter. */
+/** The assistant has done their part. The file goes on to an underwriter who may quote this much. */
 export async function passOn(ws: string, ref: number, p: Person): Promise<void> {
   needRole(p, WORKERS, "pass files on");
   await tx(async (q) => {
@@ -137,7 +137,6 @@ export async function passOn(ws: string, ref: number, p: Person): Promise<void> 
     if (s.file.findings.some((f) => f.kind === "duplicate" && f.state !== "settled")) throw new NotAllowed("Settle which broker this business belongs to first.");
     const level = s.file.triage.lane === "no" ? 1 : s.file.triage.level;
     const to = atLevel(level);
-    await sendToPolicySystem(q, s, "With underwriter", p.id);
     await save(q, ws, ref, s.rev, { state: "underwriter", owner: to.id });
     await record(q, ws, ref, [{ actor: p.id, kind: "person", action: `passed the file to ${to.name}`, detail: { to: to.id, still_missing: s.file.missing.filter((m) => m.state === "open" || m.state === "asked").map((m) => m.label) } }]);
   });
@@ -160,12 +159,9 @@ export function policyFields(file: FileDoc): Record<string, string | number | bo
   return out;
 }
 
-async function sendToPolicySystem(q: Q, s: Submission & { file: FileDoc }, status: string, by: string) {
-  await q(
-    `insert into first_read.policy_records (ws, ref, id, fields, status, created_by, created_at, updated_at) values ($1,$2,$3,$4::jsonb,$5,$6,now(),now())
-     on conflict (ws, ref) do update set fields = excluded.fields, status = excluded.status, updated_at = now()`,
-    [s.ws, s.ref, `PS-${790000 + (s.ref % 10000)}`, JSON.stringify(policyFields(s.file)), status, by],
-  );
+/** Tarnfield's policy system can create records and read them, not change them. So each submission gets one, once it is decided. */
+async function createPolicyRecord(q: Q, s: Submission & { file: FileDoc }, status: string, by: string) {
+  await q("insert into first_read.policy_records (ws, ref, id, fields, status, created_by, created_at, updated_at) values ($1,$2,$3,$4::jsonb,$5,$6,now(),now())", [s.ws, s.ref, `PS-${790000 + (s.ref % 10000)}`, JSON.stringify(policyFields(s.file)), status, by]);
 }
 
 export interface DecisionInput {
@@ -193,12 +189,14 @@ export async function decide(ws: string, ref: number, p: Person, input: Decision
     if (against && (input.againstReason?.trim().length ?? 0) < 10) throw new NotAllowed("You are deciding differently from the recommendation. Say what it missed.");
 
     const [docs, steps, used] = [await listDocs(ws, ref, q), await listSteps(ws, ref, undefined, q), (await guideAt(ws, file.guideVersion, q)) ?? guide];
+    const [signed] = await q<{ release: number; by_person: string; at: Date }>("select release, by_person, at from first_read.approvals where ws = $1 and action = 'approved' order by n desc limit 1", [ws]);
     const at = nowIso();
     const snapshot = JSON.parse(JSON.stringify({
       submission: { ref, broker: s.broker, subject: s.subject, received_at: s.received_at },
       documents: docs.map((d) => ({ name: d.name, kind: d.kind, sha256: d.sha256, bytes: d.size })),
       guide: { version: used.version, rules: used.body.rules.filter((r) => r.on).map((r) => ({ id: r.id, title: r.title, clause: clause(r), outcome: r.outcome })), authority: used.body.authority },
       agents: [...new Map(steps.filter((x) => x.model && x.state === "done").map((x) => [`${x.agent}|${x.model}`, { agent: x.agent, model: x.model }])).values()],
+      ...(signed ? { agents_approved: { release: signed.release, by: signed.by_person, at: signed.at } } : {}),
       file,
       decision: { decision: input.decision, by: p.id, name: p.name, title: p.title, level: p.level, reason, against_recommendation: against, against_reason: against ? input.againstReason!.trim() : null, at },
     }));
@@ -209,14 +207,13 @@ export async function decide(ws: string, ref: number, p: Person, input: Decision
     if (input.decision === "refer") {
       const to = referTo(p, file.triage);
       events[0].detail = { ...(events[0].detail as object), to: to.id };
-      await sendToPolicySystem(q, s, `Referred to ${to.title.toLowerCase()}`, p.id);
       await save(q, ws, ref, s.rev, { state: "underwriter", owner: to.id });
     } else {
       if (input.email && input.email.body.trim()) {
         await addOutgoing(q, s, p, input.decision, input.email);
         events.push({ actor: p.id, kind: "person", action: "told the broker", detail: { subject: input.email.subject } });
       }
-      await sendToPolicySystem(q, s, input.decision === "quote" ? "Ready to rate" : "Declined", p.id);
+      await createPolicyRecord(q, s, input.decision === "quote" ? "Ready to rate" : "Declined", p.id);
       await save(q, ws, ref, s.rev, { state: "decided", owner: p.id, decided_at: at, first_response_at: at });
     }
     await record(q, ws, ref, events, at);

@@ -1,4 +1,5 @@
 import { after } from "next/server";
+import { agentsHeld } from "@/lib/approval";
 import { getSubmission } from "@/lib/db/store";
 import { useRun as countRun } from "@/lib/limits";
 import { deliverReply, prepare, type Incoming } from "@/lib/pipeline";
@@ -29,6 +30,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ ref: st
     if (e instanceof BadUpload) return Response.json({ error: e.message }, { status: 400 });
     throw e;
   }
+  const held = await agentsHeld(s.ws);
+  if (held) return Response.json({ error: held }, { status: 409 });
   const over = await countRun(s.ws);
   if (over) return Response.json({ error: over }, { status: 429 });
   await deliverReply(s.ws, ref, mail);

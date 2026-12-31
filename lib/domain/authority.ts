@@ -24,7 +24,6 @@ function mayQuote(p: Person, file: Pick<FileDoc, "totals" | "checks" | "findings
   const decline = hit("decline"), refer = hit("refer");
   if (decline && !a.makesExceptions) return { ok: false, why: `The guide says decline (${decline.title.toLowerCase()}). Only the Chief Underwriting Officer can make an exception.` };
   if (a.maxTotal !== null && (file.totals.insuredValue ?? 0) > a.maxTotal) return { ok: false, why: `This file totals ${money(file.totals.insuredValue)}. Your limit is ${money(a.maxTotal)}.` };
-  if (a.maxLocation !== null && (file.totals.largestLocation?.value ?? 0) > a.maxLocation) return { ok: false, why: `${file.totals.largestLocation!.name} is ${money(file.totals.largestLocation!.value)}. Your limit for one location is ${money(a.maxLocation)}.` };
   if (refer && !a.clearsReferrals) return { ok: false, why: `The guide says refer (${refer.title.toLowerCase()}).` };
   return { ok: true };
 }
@@ -33,6 +32,7 @@ function mayQuote(p: Person, file: Pick<FileDoc, "totals" | "checks" | "findings
 export function goesAgainst(file: Pick<FileDoc, "recommendation" | "triage">, p: Person, d: Decision): boolean {
   const r = file.recommendation;
   if (!r || !file.triage) return false;
+  if (d === "refer" && p.level < file.triage.level && file.triage.lane !== "no") return false; // passing it up is what the limits ask for
   if (r.decision === null || onMerits(file, p)) return r.leaning !== "unclear" && d !== "refer" && d !== r.leaning;
   return d !== r.decision;
 }

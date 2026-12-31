@@ -1,7 +1,9 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { query } from "../lib/db";
-import { getSubmission, listDecisions, listDocs, listEvents, listMessages, listSteps } from "../lib/db/store";
+import { getSubmission, listDecisions, listDocs, listEvents, listMessages, listSteps, listSubmissions } from "../lib/db/store";
 import { decide, decisionEmail, passOn, sendQuestions, setFact, settle } from "../lib/desk";
+import { agentsHeld, listApprovals, RELEASE, signRelease } from "../lib/approval";
+import { groupsFor } from "../lib/desk-view";
 import { get, val } from "../lib/domain/file";
 import { person } from "../lib/domain/people";
 import { canonical, firstBreak, sha256 } from "../lib/domain/record";
@@ -101,7 +103,7 @@ describe("the assistant's work", () => {
     const s = (await getSubmission(ws, 48211))!;
     expect(val(s.file!, "location.3.year_built")).toBe(1966);
     expect(s.file!.missing).toEqual([]);
-    expect(s).toMatchObject({ state: "underwriter", owner: "owen", lane: "decide" });
+    expect(s).toMatchObject({ state: "underwriter", owner: "priya", lane: "decide" }); // $18.4m is above what Owen may quote
     expect(s.file!.recommendation?.decision).toBe("quote");
   });
 
@@ -127,8 +129,7 @@ describe("the assistant's work", () => {
     expect((await getSubmission(ws, 48209))!.lane).toBe("refer");
     await passOn(ws, 48209, maya);
     expect((await getSubmission(ws, 48209))!.owner).toBe("priya");
-    const [r] = await query<{ fields: Record<string, unknown> }>("select fields from first_read.policy_records where ws = $1 and ref = 48209", [ws]);
-    expect(r.fields).toMatchObject({ INSURED_NM: "Lakefront Self Storage, Ltd.", LOC_BLDG_AMT_01: 2_900_000 });
+    expect(await query("select id from first_read.policy_records where ws = $1 and ref = 48209", [ws])).toEqual([]); // nothing is decided yet
   });
 });
 
@@ -161,30 +162,43 @@ describe("deciding", () => {
     await expect(decide(ws, 48207, owen, { decision: "quote", reason: "ok" })).rejects.toThrow(/reason/);
   });
   it("refuses a quote above the person's authority, whatever the screen shows", async () => {
-    await expect(decide(ws, 48203, owen, { decision: "quote", reason: "I would like to quote this one." })).rejects.toThrow(/\$20m/);
+    await expect(decide(ws, 48203, owen, { decision: "quote", reason: "I would like to quote this one." })).rejects.toThrow(/\$10m/);
+    await expect(decide(ws, 48203, priya, { decision: "quote", reason: "I would like to quote this one." })).rejects.toThrow(/\$50m/);
   });
   it("asks why when a person goes against the recommendation", async () => {
     await expect(decide(ws, 48207, owen, { decision: "decline", reason: "I do not like the finishing area." })).rejects.toThrow(/differently/);
   });
   it("records a decision with a sealed copy of what the person saw", async () => {
-    await decide(ws, 48207, owen, { decision: "quote", reason: "Good protections, two small claims, and the survey is recent." });
+    await decide(ws, 48207, priya, { decision: "quote", reason: "Good protections, two small claims, and the survey is recent." });
     const s = (await getSubmission(ws, 48207))!;
     expect(s.state).toBe("decided");
     const [d] = await listDecisions(ws, 48207);
-    expect(d).toMatchObject({ decision: "quote", by_person: "owen", against: false });
-    const snap = d.snapshot as { documents: { sha256: string }[]; guide: { version: number }; file: { facts: unknown[] }; agents: unknown[] };
+    expect(d).toMatchObject({ decision: "quote", by_person: "priya", against: false });
+    const snap = d.snapshot as { documents: { sha256: string }[]; guide: { version: number }; file: { facts: unknown[] }; agents: unknown[]; agents_approved: { release: number; by: string } };
+    expect(snap.agents_approved).toMatchObject({ release: RELEASE, by: "marcus" });
     expect(snap.documents).toHaveLength(5);
     expect(snap.guide.version).toBe(1);
     expect(snap.file.facts.length).toBeGreaterThan(30);
     expect(snap.agents.length).toBeGreaterThan(3);
     expect(firstBreak(48207, await listEvents(ws, 48207))).toBeNull();
   });
+  it("creates one record in the policy system, once, with nothing retyped", async () => {
+    const rows = await query<{ fields: Record<string, unknown>; status: string }>("select fields, status from first_read.policy_records where ws = $1 and ref = 48207", [ws]);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ status: "Ready to rate", fields: { INSURED_NM: "Tolland Furniture Company", EFF_DT: "2027-02-01" } });
+  });
+  it("lets an underwriter pass up what is above their limit, without calling it a disagreement", async () => {
+    const w = await createWorkspace();
+    await decide(w, 48207, owen, { decision: "refer", reason: "Above my limit. The finishing area looks well protected to me." });
+    expect((await getSubmission(w, 48207))!).toMatchObject({ state: "underwriter", owner: "priya" });
+    expect((await listDecisions(w, 48207))[0].against).toBe(false);
+  });
   it("closes the file once decided", async () => {
-    await expect(decide(ws, 48207, ruth, { decision: "decline", reason: "Changed our minds about this one." })).rejects.toThrow(/already been decided/);
+    await expect(decide(ws, 48207, ruth, { decision: "decline", reason: "Changed our minds about this one." })).rejects.toThrow(/decided/);
     await expect(setFact(ws, 48207, maya, "account.payroll", "1")).rejects.toThrow(/decided/);
   });
   it("passes a referral up to someone who can decide it", async () => {
-    await decide(ws, 48203, priya, { decision: "quote", reason: "New roof and windows at Myrtle Beach. Quote with a named storm deductible." });
+    await decide(ws, 48203, ruth, { decision: "quote", reason: "New roof and windows at Myrtle Beach. Quote with a named storm deductible." });
     expect((await listDecisions(ws, 48203))[0].against).toBe(false);
   });
   it("lets only the CUO make an exception to a decline", async () => {
@@ -194,11 +208,55 @@ describe("deciding", () => {
   });
 });
 
+describe("the desk", () => {
+  it("lists open files oldest first for everyone, as Tarnfield works them today", async () => {
+    const all = await listSubmissions(await createWorkspace());
+    for (const p of [maya, owen, priya, ruth]) for (const g of groupsFor(p, all).filter((x) => x.title !== "Decided")) {
+      const at = g.items.map((s) => s.received_at.getTime());
+      expect(at).toEqual([...at].sort((a, b) => a - b));
+    }
+    expect(groupsFor(priya, all)[0].items.map((s) => s.ref)).toEqual([48207]);
+    expect(groupsFor(ruth, all)[0].items.map((s) => s.ref)).toEqual([48203]);
+  });
+});
+
+describe("approving the agents", () => {
+  it("starts each desk with a release the compliance lead approved before the first file was read", async () => {
+    const w = await createWorkspace();
+    const [a] = await listApprovals(w);
+    expect(a).toMatchObject({ n: 1, release: RELEASE, action: "approved", by_person: "marcus" });
+    const all = await listSubmissions(w);
+    expect(all.every((s) => s.received_at > a.at)).toBe(true);
+    const [d] = await listDecisions(w, 48198);
+    expect(d.snapshot).toMatchObject({ agents_approved: { release: RELEASE, by: "marcus", at: a.at.toISOString() } });
+    expect(sha256(canonical(d.snapshot))).toBe(d.snapshot_sha256);
+  });
+  it("lets three people stop the agents, and only the compliance lead start them again", async () => {
+    const w = await createWorkspace();
+    await expect(signRelease(w, owen, "stopped", "I would rather read these myself.")).rejects.toThrow(/Only the compliance lead/);
+    await signRelease(w, ruth, "stopped", "Two wrong readings this morning. Stop until we know why.");
+    expect(await agentsHeld(w)).toMatch(/Ruth Calloway has stopped the agents/);
+    await expect(signRelease(w, ruth, "approved", "It was a bad scan, nothing more.")).rejects.toThrow(/Only the compliance lead can approve/);
+    await expect(signRelease(w, marcus, "approved", "ok")).rejects.toThrow(/reason/);
+    await signRelease(w, marcus, "approved", "Both were bad scans. Scores checked again and unchanged.");
+    expect(await agentsHeld(w)).toBeNull();
+    expect((await listApprovals(w)).map((a) => a.action)).toEqual(["approved", "stopped", "approved"]);
+  });
+  it("holds a release nobody has approved yet", async () => {
+    await query("insert into first_read.workspaces (id, ready) values ('unsigned', true)");
+    expect(await agentsHeld("unsigned")).toMatch(/has not been approved yet/);
+    const w = await createWorkspace();
+    await query("insert into first_read.approvals (ws, n, release, action, by_person, note, at) values ($1, 2, $2, 'approved', 'marcus', 'An older release, approved last month.', now())", [w, RELEASE - 1]);
+    expect(await agentsHeld(w)).toMatch(/has not been approved yet/);
+  });
+});
+
 describe("the record cannot be changed", () => {
   it("not even by the owner of the tables", async () => {
     await expect(query("update first_read.events set actor = 'nobody' where ws = $1", [ws])).rejects.toThrow(/append only/);
     await expect(query("delete from first_read.events where ws = $1", [ws])).rejects.toThrow(/append only/);
     await expect(query("update first_read.decisions set reason = 'something else entirely' where ws = $1", [ws])).rejects.toThrow(/append only/);
+    await expect(query("update first_read.approvals set note = 'something else entirely' where ws = $1", [ws])).rejects.toThrow(/append only/);
   });
 });
 

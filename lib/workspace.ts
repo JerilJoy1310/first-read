@@ -1,6 +1,7 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
 import { callAgent, MODELS, type CallAgent } from "./agents/model";
+import { RELEASE } from "./approval";
 import { insertRows, query, tx, type Q, type Row } from "./db";
 import { FIRST_GUIDE } from "./domain/guide";
 import { person } from "./domain/people";
@@ -9,7 +10,7 @@ import { getSubmission, latestRun, listSteps } from "./db/store";
 import { decide, decisionEmail, sendQuestions } from "./desk";
 import { score, scoreReply, type ReplyScore, type Score } from "./evaluate";
 import { deliver, deliverReply, prepare } from "./pipeline";
-import { brokerOf, SAMPLES, sampleEmail, sampleReply, type SampleCase } from "./samples";
+import { brokerOf, sample, SAMPLES, sampleEmail, sampleReply, type SampleCase } from "./samples";
 
 /**
  * The sample desk.
@@ -20,31 +21,37 @@ import { brokerOf, SAMPLES, sampleEmail, sampleReply, type SampleCase } from "./
  */
 
 /** Raise this when prompts, models or samples change: the desk is then prepared again from scratch. */
-export const TEMPLATE_VERSION = 6;
+export const TEMPLATE_VERSION = 7;
 export const TEMPLATE = `template-${TEMPLATE_VERSION}`;
-/** Raise this to score the agents again without preparing the desk again. */
-const SCORING_VERSION = 9;
-const SCORING = `scoring-${SCORING_VERSION}`;
+/** Every release of the agents is scored once. */
+const SCORING = `scoring-${RELEASE}`;
 /** The desk the scoring runs on. Its name starts with "template" so that it is never cleaned up as a visitor's. */
 const EVALUATION = `template-${SCORING}`;
 /** The same for what happens after a broker replies. */
-const REPLIES = "replies-2";
+const REPLIES = "replies-3";
+
+/** Files decided before the visitor arrived, so that there is something to look back at. Their papers come from the set used for scoring. */
+const EARLIER: SampleCase[] = ([["pinecrest", 48179, 1890], ["brightwater", 48186, 1840], ["larkfinch", 48188, 1800], ["harlan", 48190, 1770]] as const).map(([key, ref, minutes_ago]) => ({ ...sample(key)!, ref, minutes_ago }));
+const DESK = [...EARLIER, ...SAMPLES.filter((c) => c.group === "desk")];
+/** The stand-in used in tests only knows the first set. */
+const known = (all: SampleCase[], call: CallAgent) => all.filter((c) => c.group !== "unseen" || call === callAgent);
+
+/** One earlier decision. `missed` is used only when the agents had recommended something else. `why` is what the broker is told. */
+const decided = (after: number, who: string, decision: "quote" | "decline", reason: string, missed: string, why = "") => ({
+  after,
+  act: async (ws: string, ref: number) => {
+    const p = person(who)!, email = decisionEmail((await getSubmission(ws, ref))!.file!, p, decision)!;
+    await decide(ws, ref, p, { decision, reason, againstReason: missed, email: { ...email, body: email.body.replace(/\[Reason[^\]]*\]/, why) } });
+  },
+});
 
 /** What Tarnfield's people had already done before the visitor arrived, in minutes after the email came in. */
 const SCRIPT: Record<string, { after: number; act: (ws: string, ref: number) => Promise<void> }> = {
-  orrin: {
-    after: 34,
-    act: async (ws, ref) => {
-      const s = (await getSubmission(ws, ref))!;
-      const owen = person("owen")!;
-      await decide(ws, ref, owen, {
-        decision: "decline",
-        reason: "Both warehouses are built from polyurethane foam-core panels. The guide is clear on these, and the ammonia system and value at Omaha do not make a case for an exception.",
-        againstReason: "Agreed with the guide.",
-        email: decisionEmail(s.file!, owen, "decline"),
-      });
-    },
-  },
+  pinecrest: decided(62, "priya", "quote", "Great Plains is leaving Tennessee, so the refused renewal says nothing about this business. Quote, with a higher wind and water deductible after Helene.", "The insurer is leaving the state. It did not turn this business away."),
+  brightwater: decided(38, "priya", "quote", "Both sites have sprinklers and the claims are small. I will ask for guards on the sprinkler pipes in the forklift aisles.", "The forklift damage is easy to prevent, and nothing else stands against it."),
+  larkfinch: decided(27, "owen", "decline", "Alcohol is 40% of revenue, a $250,000 liquor claim is still open, and the email left out a kitchen fire.", "The papers say enough without the missing building value.", "Alcohol is a larger part of this business than we can take on."),
+  harlan: decided(95, "priya", "decline", "The plating line had an electrical fire in August 2025, and nobody says what was repaired. I would look again with a survey.", "Plating tanks and ducts are often plastic. They burn fast, and ceiling sprinklers cannot reach a fire inside them. The guide has no rule for plating.", "There was an electrical fire on the plating line in August 2025, and we would need a survey that shows what was repaired."),
+  orrin: decided(34, "owen", "decline", "Both warehouses are built from polyurethane foam-core panels. The guide is clear on these, and the ammonia system and value at Omaha do not make a case for an exception.", "Agreed with the guide."),
   kessler: {
     after: 21,
     act: async (ws, ref) => {
@@ -53,6 +60,8 @@ const SCRIPT: Record<string, { after: number; act: (ws: string, ref: number) => 
     },
   },
 };
+
+const APPROVAL = "I read the scores file by file. Every trap was caught, and no agent can decide or send anything. Approved, as long as a person signs every decision.";
 
 export interface SetupStatus {
   version: number;
@@ -88,12 +97,12 @@ export async function buildTemplate(call: CallAgent = callAgent, today?: string)
   await query("insert into first_read.guides (ws, version, body, note, author) values ($1, 1, $2::jsonb, 'Our first draft. Tarnfield''s own written guide would replace it.', 'ruth') on conflict do nothing", [TEMPLATE, JSON.stringify(FIRST_GUIDE)]);
   const anchor = new Date();
   await query("update first_read.workspaces set anchor_at = $2 where id = $1", [TEMPLATE, anchor]);
-  await eachOf(SAMPLES.filter((c) => c.group === "desk"), 3, async (c) => {
+  await eachOf(known(DESK, call), 4, async (c) => {
     await deliverOnce(TEMPLATE, c, anchor);
     await prepareUntilDone(TEMPLATE, c, call, today);
     await query("update first_read.workspaces set seen_at = now() where id = $1", [TEMPLATE]);
   });
-  for (const c of SAMPLES) {
+  for (const c of DESK) {
     const act = SCRIPT[c.key];
     const s = act && (await getSubmission(TEMPLATE, c.ref));
     if (s && (s.state === "underwriter" || s.state === "assistant")) await act.act(TEMPLATE, c.ref);
@@ -123,8 +132,7 @@ export async function runEvaluation(call: CallAgent = callAgent, today?: string)
   await query("insert into first_read.guides (ws, version, body, author) values ($1, 1, $2::jsonb, 'ruth') on conflict do nothing", [EVALUATION, JSON.stringify(FIRST_GUIDE)]);
   const anchor = new Date();
   // Kessler must be on the desk before its twin from the second broker arrives.
-  // The stand-in used in tests only knows the first set.
-  const set = SAMPLES.filter((c) => c.group !== "unseen" || call === callAgent);
+  const set = known(SAMPLES, call);
   const first = set.filter((c) => !c.truth.duplicate), then = set.filter((c) => c.truth.duplicate);
   for (const group of [first, then]) {
     await eachOf(group, 4, async (c) => {
@@ -138,7 +146,7 @@ export async function runEvaluation(call: CallAgent = callAgent, today?: string)
     const r = await finished(EVALUATION, c.ref);
     if (r) scores.push(score(c, r.file, r.run));
   }
-  const results = { scoring: SCORING_VERSION, models: MODELS, scores };
+  const results = { scoring: RELEASE, models: MODELS, scores };
   await query("insert into first_read.evaluations (id, at, results) values ($1, now(), $2::jsonb) on conflict do nothing", [SCORING, JSON.stringify(results)]);
 }
 
@@ -210,11 +218,17 @@ async function copyTemplate(ws: string): Promise<void> {
   const all = async (table: string) => (await query<{ r: Row }>(`select to_jsonb(t) as r from first_read.${table} t where ws = $1`, [TEMPLATE])).map((x) => x.r);
   const [guides, subs, messages, documents, runs, steps, decisions, events, policy] = await Promise.all(["guides", "submissions", "messages", "documents", "runs", "steps", "decisions", "events", "policy_records"].map(all));
 
+  // The compliance lead approved this release after reading its scores, and before the oldest file on the desk was read.
+  const [scored] = await query<{ at: Date }>("select at from first_read.evaluations where id = $1", [SCORING]);
+  const oldest = now - Math.max(...DESK.map((c) => c.minutes_ago)) * 60_000;
+  const approvedAt = new Date(Math.min(oldest - 30 * 60_000, (scored?.at.getTime() ?? now) + 25 * 60_000));
+  const approved = { release: RELEASE, by: "marcus", at: approvedAt.toISOString() };
+
   const out: Record<string, Row[]> = { guides, submissions: [], messages: [], documents: [], runs: [], steps: [], decisions: [], events: [], policy_records: [] };
   for (const s of subs) {
     const ref = s.ref as number;
     const own = (rows: Row[]) => rows.filter((r) => r.ref === ref);
-    const c = SAMPLES.find((x) => x.key === s.sample);
+    const c = DESK.find((x) => x.key === s.sample);
     const received = now - (c?.minutes_ago ?? 60) * 60_000;
     const oldReceived = Date.parse(s.received_at as string);
     const run = own(runs).sort((a, b) => String(a.started_at).localeCompare(String(b.started_at)))[0];
@@ -237,9 +251,10 @@ async function copyTemplate(ws: string): Promise<void> {
     out.policy_records.push(...shift(own(policy)));
     const newHash = new Map<string, string>();
     for (const d of shift(own(decisions))) {
-      const hash = sha256(canonical(d.snapshot));
+      const snapshot = { ...(d.snapshot as object), agents_approved: approved };
+      const hash = sha256(canonical(snapshot));
       newHash.set(d.snapshot_sha256 as string, hash);
-      out.decisions.push({ ...d, snapshot_sha256: hash });
+      out.decisions.push({ ...d, snapshot, snapshot_sha256: hash });
     }
     let text = JSON.stringify(shift(own(events)));
     for (const [a, b] of newHash) text = text.replaceAll(a, b);
@@ -249,13 +264,17 @@ async function copyTemplate(ws: string): Promise<void> {
 
   await tx(async (q: Q) => {
     await q("insert into first_read.workspaces (id, ready) values ($1, true) on conflict (id) do update set seen_at = now()", [ws]);
+    await q("insert into first_read.approvals (ws, n, release, action, by_person, note, at) values ($1, 1, $2, 'approved', $3, $4, $5)", [ws, RELEASE, approved.by, APPROVAL, approvedAt]);
     for (const [table, rows] of Object.entries(out)) if (rows.length) await insertRows(q, table, rows.map((r) => ({ ...r, ws })));
   });
 }
 
-/** Is this desk still there? Also notes that it is in use, at most once an hour, so that it is not cleaned up. */
+/**
+ * Is this desk still there? One without an approval on it was made before approvals were kept, and
+ * is made afresh. Also notes that it is in use, at most once an hour, so that it is not cleaned up.
+ */
 export async function workspaceExists(id: string): Promise<boolean> {
-  const [w] = await query<{ stale: boolean }>("select seen_at < now() - interval '1 hour' as stale from first_read.workspaces where id = $1 and ready", [id]);
+  const [w] = await query<{ stale: boolean }>("select seen_at < now() - interval '1 hour' as stale from first_read.workspaces w where id = $1 and ready and exists (select 1 from first_read.approvals a where a.ws = w.id)", [id]);
   if (w?.stale) await query("update first_read.workspaces set seen_at = now() where id = $1", [id]);
   return Boolean(w);
 }

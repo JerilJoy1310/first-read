@@ -170,6 +170,18 @@ create table if not exists first_read.policy_records (
   foreign key (ws, ref) references first_read.submissions (ws, ref) on delete cascade
 );
 
+-- Who has approved the agents for use, and who has stopped them. Append only. The latest line is what counts.
+create table if not exists first_read.approvals (
+  ws         text not null references first_read.workspaces(id) on delete cascade,
+  n          int not null,
+  release    int not null,
+  action     text not null check (action in ('approved', 'stopped')),
+  by_person  text not null,
+  note       text not null check (length(trim(note)) >= 10),
+  at         timestamptz not null,
+  primary key (ws, n)
+);
+
 -- Scores from running the agents over the labelled samples.
 create table if not exists first_read.evaluations (
   id       text primary key,
@@ -196,6 +208,8 @@ drop trigger if exists events_append_only on first_read.events;
 create trigger events_append_only before update or delete on first_read.events for each row execute function first_read.append_only();
 drop trigger if exists decisions_append_only on first_read.decisions;
 create trigger decisions_append_only before update or delete on first_read.decisions for each row execute function first_read.append_only();
+drop trigger if exists approvals_append_only on first_read.approvals;
+create trigger approvals_append_only before update or delete on first_read.approvals for each row execute function first_read.append_only();
 
 -- The only way anything is ever removed: whole demo copies that nobody has opened for 21 days,
 -- or one copy at its visitor's request. The sample desk itself cannot be removed this way.

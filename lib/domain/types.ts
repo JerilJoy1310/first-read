@@ -20,8 +20,8 @@ export type State =
 
 /** The triage result. */
 export type Lane =
-  | "decide" // complete, inside the guide, inside an underwriter's authority
-  | "refer" // needs someone with higher authority
+  | "decide" // complete and inside the guide: ready for whoever may quote this much
+  | "refer" // the guide says someone senior has to look at it
   | "ask" // the broker has to answer something first
   | "check" // a person has to settle something before work goes on
   | "no"; // outside the guide

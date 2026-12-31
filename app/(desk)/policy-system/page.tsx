@@ -28,7 +28,7 @@ export default async function PolicySystem({ searchParams }: { searchParams: Pro
       <div className="page-head">
         <div>
           <h1>Policy system</h1>
-          <p>A stand-in for the system Tarnfield already has. First Read sits beside it and fills it in: nobody types these fields. A record is written only after a person has passed a file on or decided it.</p>
+          <p>A stand-in for the system Tarnfield already has, which can create and read records. First Read creates one for each submission, once a person has decided it. Nobody types these fields.</p>
         </div>
       </div>
       <div className="legacy">

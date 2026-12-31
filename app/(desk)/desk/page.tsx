@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { FileTable } from "@/components/FileTable";
 import { ReceiveEmail } from "@/components/ReceiveEmail";
 import { Live } from "@/components/Live";
+import { agentsHeld } from "@/lib/approval";
 import { currentGuide, firstPapers, listDecisions, listSubmissions } from "@/lib/db/store";
 import { groupsFor } from "@/lib/desk-view";
 import { plural } from "@/lib/domain/format";
@@ -12,7 +13,7 @@ import { needSession } from "@/lib/session";
 export const metadata: Metadata = { title: "Desk" };
 export default async function Desk() {
   const { ws, person, stamp } = await needSession();
-  const [all, guide, decisions, papers] = await Promise.all([listSubmissions(ws), currentGuide(ws), listDecisions(ws), firstPapers(ws)]);
+  const [all, guide, decisions, papers, held] = await Promise.all([listSubmissions(ws), currentGuide(ws), listDecisions(ws), firstPapers(ws), agentsHeld(ws)]);
   const last = new Map(decisions.map((d) => [d.ref, d]));
   const groups = groupsFor(person, all);
   const mine = groups[0].items.length;
@@ -27,14 +28,15 @@ export default async function Desk() {
           <h1>{worker ? (mine ? `${plural(mine, "file")} ${mine === 1 ? "needs" : "need"} you` : "Nothing needs you right now") : "The desk"}</h1>
           <p>
             {person.role === "assistant"
-              ? `The agents have read everything in the inbox. What is here is what they could not settle${waiting ? `, and ${plural(waiting, "file")} waiting for a broker` : ""}.`
+              ? `The agents have read everything in the inbox. What is here is what they could not settle${waiting ? `, and ${plural(waiting, "file")} waiting for a broker` : ""}. Oldest first.`
               : person.level > 0
-                ? "Files reach you once they are complete, or once it is clear that nothing missing would change the answer."
+                ? "Files reach you once they are complete, or once it is clear that nothing missing would change the answer. Oldest first."
                 : "Every submission and where it has got to."}
           </p>
         </div>
         <ReceiveEmail samples={samples} />
       </div>
+      {held && <p className="error" style={{ marginBottom: 16 }}>{held}</p>}
       {groups.map((g, i) =>
         g.items.length || (i === 0 && worker) ? (
           <section className="sheet" key={g.title} aria-label={g.title}>

@@ -3,8 +3,8 @@ import { bareName, plain } from "../domain/parse";
 /**
  * STAND-IN for Tarnfield's policy administration system.
  *
- * The real one would be reached through its API or a nightly file. The app only needs three
- * things from it: look up a business, create a submission record, and write back a decision.
+ * The real one has an API that creates and reads records. The app needs nothing more from it:
+ * it looks a business up when an email arrives, and creates one record when a person has decided.
  */
 export interface PolicyRecord {
   id: string;
