@@ -114,3 +114,17 @@ function looseDate(quote: string, isoDate: string): boolean {
   if (!m) return false;
   return parseValue("date", `${m[1]} ${m[2]}, ${isoDate.slice(0, 4)}`) === isoDate;
 }
+
+/**
+ * A statement that an insurer would not renew. An agent may read it as the insurer's business and
+ * answer "no" to "was cover refused?", so code looks for the words and has a person check.
+ */
+export function refusedRenewal(doc: DocText): Source | null {
+  for (const p of doc.pages) {
+    for (const m of p.text.matchAll(/[^.?!\n]*\b(?:(?:will|would|did|does|is|are|has|have) not (?:be )?(?:renew|renewing|renewed|offer(?:ed)? renewal)|won't renew|(?:declined|refused|chose not) to renew|notice of (?:non-?renewal|cancell?ation)|(?:was|were|been) (?:non-?renewed|cancell?ed by))\b[^.?!\n]*(?:\n[^.?!\n]*)?/gi)) {
+      if (/^\s*\?/.test(p.text.slice(m.index + m[0].length)) || /\bnever\b/i.test(m[0]) || /\b(no|not|never|any)\b[^.]*\b(insurer|carrier|company|policy)\b/i.test(m[0].split(/\b(?:will|would|did|does|is|are|has|have|won't|declined|refused|chose|notice|was|were|been)\b/i)[0])) continue; // a question on a form, or "no insurer has refused to renew"
+      return { doc: doc.id, page: p.n, quote: m[0].trim() };
+    }
+  }
+  return null;
+}

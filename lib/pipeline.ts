@@ -11,7 +11,7 @@ import { callAgent, type CallAgent } from "./agents/model";
 import { readerAgent } from "./agents/reader";
 import { replyAgent } from "./agents/reply";
 import { mediaTypeOf, readDocument } from "./documents/parse";
-import { locate, type DocText } from "./domain/evidence";
+import { locate, refusedRenewal, type DocText } from "./domain/evidence";
 import { field } from "./domain/fields";
 import { str, totals } from "./domain/file";
 import type { Guide } from "./domain/guide";
@@ -285,6 +285,9 @@ async function readRun(c: Ctx, guide: Guide, version: number, today: string) {
       if (at) g.facts.push({ id: "account.insured_name", group: "account", index: null, key: "insured_name", value: intake.insured_name, source: { doc: at.doc, page: at.page, quote: intake.insured_name }, trust: "found" });
     }
     if (intake) intake.same_business = union(sameName(str(g, "account.insured_name"), open), intake.same_business); // a scan gives its name only now
+    const refused = g.facts.find((f) => f.id === "account.prior_cancellation" && f.value === "no" && !f.person);
+    const says = refused && kinds.map((d) => ({ kind: d.kind, at: refusedRenewal(d.text) })).find((x) => x.at);
+    if (refused && says) refused.doubt = `The ${KIND_NAME[says.kind]} says: "${says.at!.quote!.replace(/\s+/g, " ")}". Check which is right.`;
     const own = ownSystems(intake, g, { email: first.from_email, name: first.from_name }, open, ref);
     const found = [...g.findings, ...(isReply ? before!.findings.filter((f) => /^(duplicate|history|broker)\./.test(f.id)) : own.findings)];
     for (const name of unread) found.push({ id: `unread.${name}`, kind: "concern", by: "code", blocking: true, state: "open", title: "One document could not be read", detail: `The agents could not read ${name}. Open it and enter what matters by hand.`, sources: [], ask: null });

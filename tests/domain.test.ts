@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { mayDecide } from "../lib/domain/authority";
-import { locate, numbersIn, supports, verify, type DocText } from "../lib/domain/evidence";
+import { locate, numbersIn, refusedRenewal, supports, verify, type DocText } from "../lib/domain/evidence";
 import { FIRST_GUIDE } from "../lib/domain/guide";
 import { bareName, calm, dayWithoutYear, nextDay, parseDate, parseNumber, parseValue, parseYesNo, plausible, stateCode } from "../lib/domain/parse";
 import { person } from "../lib/domain/people";
@@ -103,6 +103,12 @@ describe("the evidence check", () => {
   });
   it("corrects the page number", () => {
     expect(verify(doc, "money", { value: 18_400_000, quote: "$18.4 million", page: 1 }).source.page).toBe(2);
+  });
+  it("notices a refused renewal however it is explained away, and not the question about one", () => {
+    const says = (text: string) => refusedRenewal({ ...doc, pages: [{ n: 1, text, scanned: false }] })?.quote ?? null;
+    expect(says("Great Plains sent notice that it will not renew because it is leaving Tennessee.")).toContain("will not renew");
+    expect(says("They got a notice of non-renewal last week.")).toBeTruthy();
+    for (const s of ["Has any insurer declined, canceled or refused to renew you?\nNo", "No insurer has refused to renew.", "We have never been non-renewed.", "Great Plains has offered renewal with a 22% increase."]) expect(says(s)).toBeNull();
   });
   it("reads numbers out of a sentence", () => {
     expect(numbersIn("$18.4m across 3 sites, 1 claim of $84,300")).toEqual([18_400_000, 3, 1, 84_300]);

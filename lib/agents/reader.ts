@@ -67,6 +67,7 @@ Rules:
 - If a field is blank, marked TBC or has a question mark, leave it out. A missing fact is useful. An invented one is dangerous.
 - Every value needs a quote: the exact characters from the document, short, with the value in it. Code will look for your quote in the document and reject the value if it is not there.
 - Give each fact once.
+- If a document says that an insurer canceled, refused or will not renew the cover, prior_cancellation is yes, even when the reason has nothing to do with the business.
 - A claims report often lists several policy years. Give the first day of the earliest and the last day of the latest.
 
 Account fields:
