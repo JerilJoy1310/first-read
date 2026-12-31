@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { locate, verify, type DocText } from "../domain/evidence";
+import { tidy } from "../domain/format";
 import type { DocKind, Reading } from "../domain/merge";
 import type { FileDoc, Finding, Source } from "../domain/types";
 import { asPrompt, DATA_NOT_ORDERS, isScan } from "./documents";
@@ -90,7 +91,7 @@ ${prose.map((d) => asPrompt(d.text, d.kind)).join("\n\n")}`,
     }
     findings.push({
       id: `agent.${findings.length + 1}`,
-      kind: f.kind, title: f.title.replace(/\.$/, ""), detail: f.detail,
+      kind: f.kind, title: tidy(f.title).replace(/\.$/, ""), detail: tidy(f.detail),
       sources: [a, b].filter((s): s is Source => Boolean(s)),
       ask: f.kind === "protection" ? null : f.ask, blocking: f.blocking && f.kind !== "protection" && Boolean(f.ask),
       by: "agent", state: "open",

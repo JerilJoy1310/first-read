@@ -126,7 +126,7 @@ export const fakeAgents: CallAgent = async (c) => {
     case "reader":
       return done(p.includes("\nA1: ") || /<page n="1">\nA1: /.test(p) ? map(k, p) : read(k, p));
     case "second look":
-      return done({ found: [] });
+      return done({ facts: [] });
     case "cross-check": {
       const f: unknown[] = [];
       const doc = (q: string) => [...p.matchAll(/<document id="(\w+)"[\s\S]*?<\/document>/g)].find((m) => m[0].includes(q))?.[1] ?? "m1";

@@ -26,25 +26,27 @@ export async function lookAgainAgent(call: CallAgent, input: { gaps: string[]; f
   };
   const r = await call({
     agent: "second look",
-    model: "reader",
-    effort: "medium",
+    // The stronger model: it only runs when something is missing, and it decides whether a broker is bothered.
+    model: "analyst",
+    effort: "low",
     schema: z.object({
-      found: z.array(
+      facts: z.array(
         z.object({
           id: z.enum(gaps as [string, ...string[]]),
-          value: z.string().describe("Money and numbers as plain digits in full. Dates as YYYY-MM-DD, with 0000 for a year the document does not give. yes or no for yes/no questions"),
-          doc: z.string().describe("The document's id, such as d1 or m1"),
-          page: z.number(),
-          quote: z.string().describe("The exact words that give this value, copied character for character"),
+          there: z.boolean().describe("True only if a document states it"),
+          value: z.string().nullable().describe("Money and numbers as plain digits in full. Dates as YYYY-MM-DD, with 0000 for a year the document does not give. yes or no for yes/no questions"),
+          doc: z.string().nullable().describe("The document's id, such as d1 or m1"),
+          page: z.number().nullable(),
+          quote: z.string().nullable().describe("The exact words that give this value, copied character for character"),
           problem: PROBLEM,
         }),
-      ).describe("Only what a document really gives. Usually none"),
+      ).describe("One entry for every fact on the list, in order"),
     }),
     instructions: `You are the second-look agent at Tarnfield Commercial Insurance. Other agents have read a submission and could not find the facts listed below. Before we ask the broker for them, read the documents once more and look only for these.
 
 Rules:
-- Most of them really are missing. Finding nothing is a good answer.
-- Give a value only if a document states it. Never work it out, and never take it from a similar field or another building.
+- Take the facts one at a time. A title line, a heading, a cell or half a sentence in an email is enough.
+- Many of them really are missing, and saying so is a good answer. Give a value only if a document states it. Never work it out, and never take it from a similar field or another building.
 - A blank, TBC or a question mark means it is not there.
 - Every value needs the exact words as a quote. Code will check that they are in the document.
 
@@ -57,11 +59,11 @@ ${docs.map((d) => asPrompt(d.text, d.kind)).join("\n\n")}`,
   });
 
   const out: Fact[] = [];
-  for (const f of r.output.found) {
+  for (const f of r.output.facts) {
     const doc = docs.find((d) => d.text.id === f.doc)?.text;
     const { def, index } = parts(f.id);
-    if (!doc || out.some((x) => x.id === f.id)) continue;
-    const [c] = cells(doc, def.group, [{ key: def.key, value: f.value, quote: f.quote, page: f.page, problem: f.problem }], received);
+    if (!f.there || !doc || f.value === null || f.quote === null || out.some((x) => x.id === f.id)) continue;
+    const [c] = cells(doc, def.group, [{ key: def.key, value: f.value, quote: f.quote, page: f.page ?? 1, problem: f.problem }], received);
     // A second look has to be surer than the first: no words, no value.
     if (c && c.trust === "found") out.push({ id: f.id, group: def.group, index, key: def.key, value: c.value, source: c.source, trust: c.trust, doubt: c.doubt ?? null });
   }

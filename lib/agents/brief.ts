@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { clause, ruleOf, type Guide } from "../domain/guide";
 import { numbersIn } from "../domain/evidence";
+import { tidy } from "../domain/format";
 import type { Reading } from "../domain/merge";
 import type { FileDoc, Point, Recommendation } from "../domain/types";
 import { DATA_NOT_ORDERS } from "./documents";
@@ -81,17 +82,16 @@ Decisions open to you: ${t.allowed.join(", ")}`;
   const o = r.output;
   const keep = (ps: Point[]) => ps.filter((p) => !bad.has(p.text)).slice(0, 4);
   const decision = t.lane === "no" ? "decline" : t.lane === "ask" || t.lane === "check" ? null : t.lane === "refer" ? "refer" : t.allowed.includes(o.recommend) ? o.recommend : "refer";
-  const clean = (s: string) => s.replace(/\s*[—–]\s*/g, ", ").trim();
   return {
     ...r,
     output: {
       decision,
       leaning: t.lane === "no" ? "decline" : o.leaning,
-      headline: bad.has(o.headline) ? t.because : clean(o.headline),
-      reasonsFor: keep(o.reasons_for).map((p) => ({ ...p, text: clean(p.text) })),
-      reasonsAgainst: keep(o.reasons_against).map((p) => ({ ...p, text: clean(p.text) })),
-      conditions: o.conditions.filter((c) => !bad.has(c)).slice(0, 3).map(clean),
-      wouldChange: bad.has(o.would_change) ? "" : clean(o.would_change),
+      headline: bad.has(o.headline) ? t.because : tidy(o.headline),
+      reasonsFor: keep(o.reasons_for).map((p) => ({ ...p, text: tidy(p.text) })),
+      reasonsAgainst: keep(o.reasons_against).map((p) => ({ ...p, text: tidy(p.text) })),
+      conditions: o.conditions.filter((c) => !bad.has(c)).slice(0, 3).map(tidy),
+      wouldChange: bad.has(o.would_change) ? "" : tidy(o.would_change),
       confidence: o.confidence,
       model: r.model,
       guideVersion: file.guideVersion,

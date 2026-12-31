@@ -20,10 +20,10 @@ import { brokerOf, SAMPLES, sampleEmail, type SampleCase } from "./samples";
  */
 
 /** Raise this when prompts, models or samples change: the desk is then prepared again from scratch. */
-export const TEMPLATE_VERSION = 3;
+export const TEMPLATE_VERSION = 4;
 export const TEMPLATE = `template-${TEMPLATE_VERSION}`;
 /** Raise this to score the agents again without preparing the desk again. */
-const SCORING_VERSION = 4;
+const SCORING_VERSION = 5;
 const SCORING = `scoring-${SCORING_VERSION}`;
 /** The desk the scoring runs on. Its name starts with "template" so that it is never cleaned up as a visitor's. */
 const EVALUATION = `template-${SCORING}`;

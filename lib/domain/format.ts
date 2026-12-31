@@ -62,6 +62,9 @@ export function list(items: string[], word = "and"): string {
   return `${items.slice(0, -1).join(", ")} ${word} ${items[items.length - 1]}`;
 }
 
+/** Small slips in what an agent writes: long dashes, doubled spaces, "a owner". */
+export const tidy = (s: string) => s.replace(/\s*[\u2014\u2013]\s*/g, ", ").replace(/ {2,}/g, " ").replace(/\ba (?=[aeiou])(?!(?:uni|us[eu]|util|eu|one\b|once|ou))/g, "an ").trim();
+
 export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 export function daysBetween(fromIso: string, toIso: string): number {

@@ -292,11 +292,32 @@ describe("mistakes the models really made", () => {
     const again = await go("marlow", 48247, (async (c) => {
       const r = await lose(c);
       const doc = /<document id="(\w+)"[^>]*kind="application"/.exec(String(c.prompt))?.[1];
-      if (c.agent === "second look") Object.assign(r.output as object, { found: [{ id: "account.prior_cancellation", value: "no", doc, page: 1, quote: "No", problem: "none" }] });
+      if (c.agent === "second look") Object.assign(r.output as object, { facts: [{ id: "account.prior_cancellation", there: true, value: "no", doc, page: 1, quote: "No", problem: "none" }] });
       return r;
     }) as typeof fakeAgents);
     expect(again.file!.missing).toEqual([]);
     expect(again.lane).toBe("decide");
+  });
+
+  it("leaving out the name of the business when only a spreadsheet's title gives it", async () => {
+    const s = await go("warehouses", 48248, bent("reader", (o) => o.account && (o.account = o.account.filter((x: any) => x.key !== "insured_name"))));
+    expect(get(s.file!, "account.insured_name")).toMatchObject({ value: "Halvorsen Logistics LLC", trust: "found", source: { doc: "d1" } });
+  });
+
+  it("greeting the broker twice and signing the email twice", async () => {
+    const first = brokerOf(sample("marlow")!).contact.split(" ")[0];
+    const s = await go("marlow", 48249, (async (c) => {
+      const r = await fakeAgents(c);
+      const o = r.output as any;
+      if (c.agent === "reader" && o.account) o.account = o.account.filter((x: any) => x.key !== "prior_cancellation"); // so that there is something to ask
+      if (c.agent === "broker email") Object.assign(o, { opening: `Hi ${first},\n\nThank you for sending this, ${first}. We need one thing.`, closing: "Once it arrives, we will pick up the file.\n\nBest regards,\nTarnfield Commercial Insurance Underwriting" });
+      return r;
+    }) as typeof fakeAgents);
+    const body = s.file!.draft!.body;
+    expect(body.split(first)).toHaveLength(2);
+    expect(body.match(/regards/gi)).toHaveLength(1);
+    expect(body).toContain("Thank you for sending this. We need one thing.");
+    expect(body.endsWith("Kind regards,\nMaya Torres\nUnderwriting, Tarnfield Commercial Insurance")).toBe(true);
   });
 
   it("naming the wrong document for a quote that is real", async () => {

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { str } from "../domain/file";
-import { longDate } from "../domain/format";
+import { longDate, tidy } from "../domain/format";
 import type { EmailDraft, FileDoc, Finding } from "../domain/types";
 import type { AgentResult, CallAgent } from "./model";
 
@@ -8,7 +8,7 @@ const Schema = z.object({
   subject: z.string(),
   opening: z.string().describe("One or two short sentences. The greeting with the broker's first name is added above it, so do not greet them or use their name"),
   questions: z.array(z.object({ id: z.string().describe("The id of the item it asks about"), text: z.string().describe("The question or request, one sentence") })).describe("Exactly one per item, most important first"),
-  closing: z.string().describe("One or two short sentences before the sign-off"),
+  closing: z.string().describe("One or two short sentences. The sign-off and the sender's name are added below it, so do not sign it"),
 });
 
 export interface Outstanding {
@@ -61,17 +61,20 @@ ${items.map((i) => `${i.id} | ${i.what}${i.detail ? ` | background: ${i.detail}`
   const o = r.output;
   const asked = o.questions.filter((q) => items.some((i) => i.id === q.id));
   const forgotten = items.filter((i) => !asked.some((q) => q.id === i.id));
-  const lines = [...asked.map((q) => q.text), ...forgotten.map((i) => `Please send or confirm ${i.what}.`)].map((s) => s.replace(/\s*[—–]\s*/g, ", ").trim());
+  const lines = [...asked.map((q) => q.text), ...forgotten.map((i) => `Please send or confirm ${i.what}.`)].map(tidy);
+  // The greeting and the signature are ours, so an extra one from the agent is taken off.
+  const opening = tidy(o.opening.replace(/^\s*(hi|hello|dear)\b[^\n]*\n+/i, "").replace(new RegExp(`,? ${first.replace(/\W/g, "")}(?=[.,!])`), ""));
+  const closing = tidy(o.closing.replace(/\n\s*((kind|best|warm)( regards| wishes)?|regards|sincerely|thanks|thank you|yours|tarnfield)\b[^.]*$/i, ""));
   const body = `Hi ${first},
 
-${o.opening.trim()}
+${opening}
 
 ${lines.length === 1 ? lines[0] : lines.map((q, n) => `${n + 1}. ${q}`).join("\n")}
 
-${o.closing.trim()}
+${closing}
 
 Kind regards,
 ${sender}
-Underwriting, Tarnfield Commercial Insurance`.replace(/[—–]/g, ",");
-  return { ...r, output: { to: file.broker.email, subject: o.subject, body, covers: items.map((i) => i.id) } };
+Underwriting, Tarnfield Commercial Insurance`;
+  return { ...r, output: { to: file.broker.email, subject: tidy(o.subject), body, covers: items.map((i) => i.id) } };
 }

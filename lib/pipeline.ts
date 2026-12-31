@@ -11,12 +11,12 @@ import { callAgent, type CallAgent } from "./agents/model";
 import { readerAgent } from "./agents/reader";
 import { replyAgent } from "./agents/reply";
 import { mediaTypeOf, readDocument } from "./documents/parse";
-import type { DocText } from "./domain/evidence";
+import { locate, type DocText } from "./domain/evidence";
 import { field } from "./domain/fields";
 import { str, totals } from "./domain/file";
 import type { Guide } from "./domain/guide";
 import { KIND_NAME, toCheck, type DocKind, type Reading } from "./domain/merge";
-import { list, longDate, plural } from "./domain/format";
+import { list, longDate, plural, tidy } from "./domain/format";
 import { personName } from "./domain/people";
 import { sha256, type RecordEvent } from "./domain/record";
 import { findMissing } from "./domain/rules";
@@ -212,6 +212,7 @@ async function readRun(c: Ctx, guide: Guide, version: number, today: string) {
       step(c, "intake", "intake", "Sort the email and look for the business in our systems", async () => {
         const r = await intakeAgent(call, { email: { from: first.from_name, fromEmail: first.from_email, subject: first.subject, body: first.body }, docs: attachments.map((d) => texts[d.id]), open });
         const o = r.output;
+        o.summary = tidy(o.summary);
         o.same_business = union(sameName(o.insured_name, open), o.same_business);
         return { ...r, note: o.kind === "other" ? (o.other_advice ?? "Not a submission") : `${(o.insured_name ?? "Business not named").replace(/\.$/, "")}. ${o.documents.length ? `Sorted ${plural(o.documents.length, "document")}. ` : ""}${o.same_business.length ? `Found ${plural(o.same_business.length, "match", "matches")} in our systems` : "Not seen before"}` };
       }),
@@ -278,6 +279,11 @@ async function readRun(c: Ctx, guide: Guide, version: number, today: string) {
   // 4. Put the facts together and note every disagreement.
   const sheet = await step(c, "merge", "code", "Put the facts together and compare them", async () => {
     const g = gatherFacts(readings, before?.facts);
+    if (intake?.insured_name && !str(g, "account.insured_name")) {
+      // The intake agent saw the name but no reader gave it. It counts if code can find it in the papers.
+      const at = kinds.map((d) => ({ doc: d.text.id, page: locate(d.text, intake.insured_name)?.page })).find((x) => x.page);
+      if (at) g.facts.push({ id: "account.insured_name", group: "account", index: null, key: "insured_name", value: intake.insured_name, source: { doc: at.doc, page: at.page, quote: intake.insured_name }, trust: "found" });
+    }
     if (intake) intake.same_business = union(sameName(str(g, "account.insured_name"), open), intake.same_business); // a scan gives its name only now
     const own = ownSystems(intake, g, { email: first.from_email, name: first.from_name }, open, ref);
     const found = [...g.findings, ...(isReply ? before!.findings.filter((f) => /^(duplicate|history|broker)\./.test(f.id)) : own.findings)];
