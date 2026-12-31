@@ -98,6 +98,7 @@ export const FIRST_GUIDE: Guide = {
     { code: "wholesale_general", name: "Wholesale and distribution", covers: "Distributors of non-hazardous goods who do not make them", appetite: "write" },
     { code: "hotel", name: "Hotels", covers: "Full-service and limited-service hotels", appetite: "write" },
     { code: "office", name: "Offices and professional firms", covers: "Office-based businesses", appetite: "write" },
+    { code: "landlord", name: "Commercial landlords", covers: "Owners who lease offices, shops or warehouses to other businesses", appetite: "write" },
     { code: "retail", name: "Retail stores", covers: "Shops and showrooms", appetite: "write" },
     { code: "medical_office", name: "Medical and dental offices", covers: "Clinics without overnight stays", appetite: "write" },
     { code: "contractor_trade", name: "Trade contractors", covers: "Electrical, plumbing, HVAC, carpentry", appetite: "write" },

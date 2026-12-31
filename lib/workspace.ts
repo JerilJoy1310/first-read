@@ -20,10 +20,10 @@ import { brokerOf, SAMPLES, sampleEmail, type SampleCase } from "./samples";
  */
 
 /** Raise this when prompts, models or samples change: the desk is then prepared again from scratch. */
-export const TEMPLATE_VERSION = 4;
+export const TEMPLATE_VERSION = 5;
 export const TEMPLATE = `template-${TEMPLATE_VERSION}`;
 /** Raise this to score the agents again without preparing the desk again. */
-const SCORING_VERSION = 5;
+const SCORING_VERSION = 6;
 const SCORING = `scoring-${SCORING_VERSION}`;
 /** The desk the scoring runs on. Its name starts with "template" so that it is never cleaned up as a visitor's. */
 const EVALUATION = `template-${SCORING}`;
@@ -81,7 +81,7 @@ async function claim(ws: string): Promise<boolean> {
  */
 export async function buildTemplate(call: CallAgent = callAgent, today?: string): Promise<void> {
   if (!(await claim(TEMPLATE))) return;
-  await query("insert into first_read.guides (ws, version, body, note, author) values ($1, 1, $2::jsonb, 'First version, taken from Tarnfield''s written guide.', 'ruth') on conflict do nothing", [TEMPLATE, JSON.stringify(FIRST_GUIDE)]);
+  await query("insert into first_read.guides (ws, version, body, note, author) values ($1, 1, $2::jsonb, 'Our first draft. Tarnfield''s own written guide would replace it.', 'ruth') on conflict do nothing", [TEMPLATE, JSON.stringify(FIRST_GUIDE)]);
   const anchor = new Date();
   await query("update first_read.workspaces set anchor_at = $2 where id = $1", [TEMPLATE, anchor]);
   await eachOf(SAMPLES.filter((c) => c.group === "desk"), 3, async (c) => {

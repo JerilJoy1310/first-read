@@ -69,6 +69,7 @@ Decisions open to you: ${t.allowed.join(", ")}`;
   let problems = audit(r.output, file, known);
   let retried = false;
   if (problems.length) {
+    console.warn(`[agents] brief sent back: ${problems.map((p) => p.why).join(" ")}`);
     retried = true;
     const again = await call({
       agent: "brief", model: "analyst", effort: "low", schema: Schema, instructions,

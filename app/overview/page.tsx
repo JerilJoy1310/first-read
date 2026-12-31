@@ -48,7 +48,7 @@ export default async function Overview() {
         <div className="page-head">
           <div>
             <h1>How the desk is running</h1>
-            <p>Worked out from the {plural(subs.length, "submission")} on this desk.</p>
+            <p>Worked out from the {plural(subs.length, "submission")} on this desk. The agents&rsquo; times are real. What staff had done before you arrived is made up.</p>
           </div>
         </div>
         <dl className="figures">

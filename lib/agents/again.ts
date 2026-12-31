@@ -46,7 +46,8 @@ export async function lookAgainAgent(call: CallAgent, input: { gaps: string[]; f
 
 Rules:
 - Take the facts one at a time. A title line, a heading, a cell or half a sentence in an email is enough.
-- Many of them really are missing, and saying so is a good answer. Give a value only if a document states it. Never work it out, and never take it from a similar field or another building.
+- Many of them really are missing, and saying so is a good answer. Give a value only if a document states it. If you would have to explain why a line answers the question, it does not: what is stored in a building is not a description of the business.
+- Never work a value out, and never take it from a similar field or another building.
 - A blank, TBC or a question mark means it is not there.
 - Every value needs the exact words as a quote. Code will check that they are in the document.
 

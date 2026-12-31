@@ -117,8 +117,8 @@ export function GuideEditor({ guide, version, canEdit, history }: { guide: Guide
         <section className="sheet">
           <header><h2>What every submission must include</h2></header>
           <div className="pad stack">
-            <p>{list(guide.required.account.map((k) => fieldsOf("account").find((f) => f.key === k)!.label.toLowerCase()))}.</p>
-            <p>For each location: {list(guide.required.location.map((k) => fieldsOf("location").find((f) => f.key === k)!.label.toLowerCase()))}.</p>
+            <p>About the business: {list(guide.required.account.map((k) => (k === "insured_name" ? "its name" : fieldsOf("account").find((f) => f.key === k)!.label.toLowerCase())))}.</p>
+            <p>For each location: {list(guide.required.location.map((k) => (k === "building_value" ? "building value" : fieldsOf("location").find((f) => f.key === k)!.label.toLowerCase())))}.</p>
             <p>Claims reports for the last {guide.required.claimsYears} years, valued within {guide.required.claimsValuedWithinDays} days.</p>
           </div>
         </section>

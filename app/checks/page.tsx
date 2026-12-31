@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { Shell } from "@/components/Shell";
-import { longDate } from "@/lib/domain/format";
+import { FIELDS } from "@/lib/domain/fields";
+import { list, longDate } from "@/lib/domain/format";
+import { FIRST_GUIDE } from "@/lib/domain/guide";
 import type { Score } from "@/lib/evaluate";
 import { needSession } from "@/lib/session";
 import { latestEvaluation } from "@/lib/workspace";
@@ -48,8 +50,8 @@ export default async function Checks() {
                       <tr key={s.key}>
                         <th scope="row" style={{ color: "var(--ink)" }}>{s.name}{s.unseen && <span className="small quiet" style={{ display: "block", fontWeight: 400 }}>New layout</span>}</th>
                         <td>{s.facts.total ? <>{s.facts.right} of {s.facts.total}{[...s.facts.wrong, ...s.facts.missed.map((m) => `Not found: ${m}`), ...s.facts.invented.map((m) => `Made up: ${m}`)].map((x) => <span key={x} className="small missing" style={{ display: "block", fontWeight: 400 }}>{x}</span>)}</> : <span className="quiet">None to read</span>}</td>
-                        <td><Ok ok={s.missing.ok} />{!s.missing.ok && <span className="small quiet" style={{ display: "block" }}>Found {s.missing.found.join(", ") || "none"}; expected {s.missing.expected.join(", ") || "none"}</span>}</td>
-                        <td><Ok ok={s.rules.ok} />{!s.rules.ok && <span className="small quiet" style={{ display: "block" }}>Hit {s.rules.found.join(", ") || "none"}; expected {s.rules.expected.join(", ") || "none"}</span>}</td>
+                        <td><Ok ok={s.missing.ok} />{!s.missing.ok && <Differs {...s.missing} name={itemName} />}</td>
+                        <td><Ok ok={s.rules.ok} />{!s.rules.ok && <Differs {...s.rules} name={ruleName} />}</td>
                         <td><Ok ok={s.lane.ok && s.decision.ok} />{!(s.lane.ok && s.decision.ok) && <span className="small quiet" style={{ display: "block" }}>{s.lane.found}, {s.decision.found ?? "no view"}; expected {s.lane.expected}, {s.decision.expected ?? "no view"}</span>}</td>
                         <td className="num quiet">{s.seconds} s</td>
                       </tr>
@@ -70,4 +72,12 @@ export default async function Checks() {
   );
 }
 
+const CLAIMS: Record<string, string> = { claims_history: "claims history", claims_years: "claims for all five years", claims_current: "an up-to-date claims report", locations: "a schedule of locations" };
+const itemName = (k: string) => CLAIMS[k] ?? FIELDS.find((f) => f.key === k)?.label.toLowerCase() ?? k;
+const ruleName = (id: string) => FIRST_GUIDE.rules.find((r) => r.id === id)?.title.toLowerCase() ?? id;
+
+function Differs({ expected, found, name }: { expected: string[]; found: string[]; name: (k: string) => string }) {
+  const extra = found.filter((x) => !expected.includes(x)), gone = expected.filter((x) => !found.includes(x));
+  return <span className="small missing" style={{ display: "block", fontWeight: 400 }}>{[extra.length ? `Should not list ${list(extra.map(name))}` : "", gone.length ? `Did not list ${list(gone.map(name))}` : ""].filter(Boolean).join(". ")}</span>;
+}
 const Ok = ({ ok }: { ok: boolean }) => <span className={`tag ${ok ? "ok" : "hit"}`}>{ok ? "Right" : "Wrong"}</span>;

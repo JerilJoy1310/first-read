@@ -202,6 +202,7 @@ export function cells(doc: DocText, group: Group, items: Raw[], received: string
     }
     if (type === "text" && typeof value === "string") value = calm(value, NAMES.has(x.key) ? "name" : "sentence");
     if (group === "claim" && x.key === "description") value = String(value).replace(/[\s.,;(-]*\b(open|closed)\b[).\s]*$/i, "").trim() || value; // it has its own column
+    if (group === "claim" && x.key === "status") value = String(value).charAt(0).toUpperCase() + String(value).slice(1);
     if (x.key === "gl_limits") value = String(value).replace(/\$?\b(\d{5,})\b/g, (_, n: string) => `$${Number(n).toLocaleString("en-US")}`);
     out.push({ key: x.key, value, source: v.source, trust: v.trust, doubt: doubt ?? v.doubt });
   }

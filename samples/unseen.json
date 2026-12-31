@@ -342,7 +342,7 @@
    }
   ],
   "truth": {
-   "cls": "office",
+   "cls": "landlord",
    "missing": [],
    "hits": [
     "C1",

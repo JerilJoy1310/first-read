@@ -229,6 +229,11 @@ function fillGaps(facts: Map<string, Fact>, count: number) {
     const name = facts.get(id("name"));
     if (city?.value && (!name?.value || /^(\d+|loc(ation)?\s*\d*|site\s*\d*)$/i.test(String(name.value)))) facts.set(id("name"), { ...city, id: id("name"), key: "name" });
   }
+  // "Stock spoiled, omaha": a report typed in capitals loses its place names when it is put in ordinary letters.
+  const places = [...facts.values()].filter((f) => f.group === "location" && (f.key === "city" || f.key === "name")).map((f) => String(f.value)).filter((p) => /^[A-Z][\w .'-]{3,}$/.test(p));
+  for (const [id, f] of facts) {
+    if (f.group === "claim" && f.key === "description") facts.set(id, { ...f, value: places.reduce((t, p) => t.replace(new RegExp(`\\b${p.replace(/\./g, "\\.")}\\b`, "gi"), p), String(f.value)) });
+  }
   for (const x of [...facts.values()].filter((y) => y.group === "claim" && y.key === "date")) {
     const id = (k: string) => factId("claim", x.index, k);
     if (n(id("incurred")) === null && n(id("paid")) !== null) facts.set(id("incurred"), { id: id("incurred"), group: "claim", index: x.index, key: "incurred", value: (n(id("paid")) ?? 0) + (n(id("reserved")) ?? 0), source: facts.get(id("paid"))!.source, trust: "worked_out" });

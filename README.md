@@ -2,7 +2,7 @@
 
 A submission desk for Tarnfield Commercial Insurance (fictional). A broker's email becomes a prepared file in under a minute. Agents do the first read. A person makes every decision to quote, decline or refer.
 
-**Use it:** link added with the first release
+**Use it:** https://first-read-pi.vercel.app
 No account needed. Pick a person on the first page. You get your own copy of the desk, so nothing you do affects anyone else.
 
 ## Five minutes with it
@@ -22,6 +22,7 @@ You can also send your own email with your own attachments, under *Receive an em
 |---|---|---|
 | Sort the email, find earlier dealings with the business | Intake agent | Chooses which of Tarnfield's systems to search |
 | Read each document | Reader agents, one per document, side by side | Every value needs an exact quote |
+| Look once more for anything nobody found | Second-look agent | Runs before a broker is asked for it |
 | Check each quote is really in the document | Code | A value that cannot be found is marked for a person |
 | Copy figures from spreadsheets | Code | An agent says what each column means. No figure passes through a model |
 | Read the documents against each other | Cross-check agent | Finds what a letter leaves out, or an application denies |
@@ -34,7 +35,7 @@ You can also send your own email with your own attachments, under *Receive an em
 | Quote, decline or refer | **An underwriter with the authority** | Gives a reason, and signs |
 | Change the guide | **The Chief Underwriting Officer** | |
 
-On every screen, **yellow marks what an agent read and blue ink is what a person did.** Nothing else uses those colours.
+On every screen, **yellow marks what an agent read and blue ink is what a person did.** Nothing else uses those colors.
 
 ## How a submission moves
 
@@ -44,6 +45,7 @@ flowchart LR
   I -->|not a submission| O[A person moves it on]
   I --> R1[Reader] & R2[Reader] & R3[Reader]
   R1 & R2 & R3 --> M[Code: check quotes,<br/>merge, compare]
+  M -.->|something missing| L[Second-look agent] -.-> M
   M --> X[Cross-check agent] & A[Appetite agent]
   X & A --> G[Code: appetite guide<br/>and authority]
   G --> B[Briefing agent]
@@ -83,11 +85,11 @@ The brief leaves these open. Each is a setting or a small, contained piece of co
 - 1,200 submissions a month is about 57 a working day: roughly six for each assistant and four for each underwriter.
 - "First response" means the first useful email back to the broker: a decision, or one message asking for everything that is missing.
 - To quote means "we want to offer terms". Working out the price stays in the policy system and is not part of this.
-- An email that is not a submission, such as a certificate request, should be recognised and passed on, not filed as one.
+- An email that is not a submission, such as a certificate request, should be recognized and passed on, not filed as one.
 
 **About the appetite guide** ([`lib/domain/guide.ts`](lib/domain/guide.ts))
 
-- We have not seen Tarnfield's guide. The 16 rules and 26 types of business are ours, written to look like a guide for this kind of insurer. The Chief Underwriting Officer can change every number, state and type in the app.
+- We have not seen Tarnfield's guide. The 16 rules and 27 types of business are ours, written to look like a guide for this kind of insurer. The Chief Underwriting Officer can change every number, state and type in the app.
 - A rule has one of three outcomes: decline, refer or ask.
 - A submission outside the guide should go to an underwriter at once, incomplete or not. The missing items are listed but not chased.
 
@@ -104,7 +106,7 @@ The brief leaves these open. Each is a setting or a small, contained piece of co
 
 **About what a complete submission contains**
 
-- About the business: name, what it does, revenue, payroll, start date, cover wanted, and whether an insurer has cancelled or refused to renew.
+- About the business: name, what it does, revenue, payroll, start date, cover wanted, and whether an insurer has canceled or refused to renew.
 - For each location: state, construction, year built, floor area, sprinklers and building value.
 - Claims reports for five years, valued within the last 90 days.
 - Flood zone and distance to the coast are looked up, never asked for. A broker should not be asked for something Tarnfield can find itself.

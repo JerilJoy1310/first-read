@@ -147,7 +147,7 @@ CASES = [
          account=dict(insured_name="Pinecrest Senior Living Partners LP", years_in_business=28, annual_revenue=9600000, payroll=1020000, employees=14, effective_date="2027-04-01", property_deductible=25000, expiring_premium=171000, prior_cancellation="yes", locations_count=12),
          locations=[loc(r[1], r[2], r[3], r[4], r[5], r[8], r[9], r[10], "yes" if r[12] == "Y" else "no", r[13] * 1000, r[14] * 1000, r[15] * 1000) for r in P],
          lossruns=[dict(insurer="Great Plains Mutual", valued_on="2026-12-09", claims=[claim("2022-12-24", "water", 66250), claim("2023-07-08", "slip and fall", 22400), claim("2024-09-27", "wind", 187300), claim("2025-05-30", "other", 14800), claim("2026-08-14", "slip and fall", 48500)])],
-         truth=dict(cls="office", missing=[], hits=["C1", "C4"], lane="refer", decision="refer", note="Five claims in five years and a refused renewal. The name says senior living, but it is a landlord of small medical offices.")),
+         truth=dict(cls="landlord", missing=[], hits=["C1", "C4"], lane="refer", decision="refer", note="Five claims in five years and a refused renewal. The name says senior living, but it is a landlord of small medical offices.")),
     dict(key="tricounty", ref=48220, group="unseen", broker="westmere", subject="Garden center in Mansfield OH", minutes_ago=0,
          body="Hi,\n\nNew one for you. This is a photo of the sheet the client filled in for me. Tell me what else you need.\n\nLuis",
          files=[dict(name="IMG_4471.jpg", kind="application")],
