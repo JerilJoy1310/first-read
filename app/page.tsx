@@ -1,4 +1,6 @@
 import { SignIn } from "@/components/SignIn";
+import { money } from "@/lib/domain/format";
+import { FIRST_GUIDE } from "@/lib/domain/guide";
 import { setupStatus } from "@/lib/workspace";
 
 export const dynamic = "force-dynamic";
@@ -24,7 +26,7 @@ export default async function Door() {
         </ul>
       </div>
       <div>
-        <SignIn ready={ready} />
+        <SignIn ready={ready} limits={FIRST_GUIDE.authority.slice(0, 2).map((a) => money(a.maxTotal))} />
         <p className="small quiet" style={{ marginTop: 14 }}>Tarnfield is fictional and so is everyone in these files. No email leaves this demo. You get your own copy of the desk, so nothing you do affects anyone else.</p>
       </div>
     </main>
