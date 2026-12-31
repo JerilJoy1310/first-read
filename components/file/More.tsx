@@ -1,6 +1,6 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { clock, plural } from "@/lib/domain/format";
 import { person, personName } from "@/lib/domain/people";
 import type { Source } from "@/lib/domain/types";
@@ -91,6 +91,11 @@ export function Ask() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [answers, setAnswers] = useState<Answer[]>([]);
+  const newest = useRef<HTMLLIElement>(null);
+  // The box is often at the foot of the window, so bring the answer into sight when it arrives.
+  useEffect(() => {
+    if (answers.length) newest.current?.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  }, [answers.length]);
   return (
     <section className="sheet" id="ask">
       <header><h2>Ask about this file</h2><p>Answered from these documents only, and kept on the record.</p></header>
@@ -115,7 +120,7 @@ export function Ask() {
       {answers.length > 0 && (
         <ul className="todo" style={{ borderTop: "1px solid var(--rule)" }} aria-live="polite">
           {answers.map((a, i) => (
-            <li key={i}>
+            <li key={answers.length - i} ref={i === 0 ? newest : undefined} style={{ scrollMarginBottom: 84 }}>
               <p className="q by-person">{a.question}</p>
               <p>{a.answer}</p>
               {(a.evidence.length > 0 || a.facts.length > 0) && (

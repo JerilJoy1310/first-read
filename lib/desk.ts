@@ -228,6 +228,9 @@ const BLANK = "[Reason for the broker]";
 
 const WORD: Record<Decision, string> = { quote: "decided to quote", decline: "declined", refer: "referred it" };
 
+/** "Ridgeway Foods, Inc." already ends in a full stop. */
+const stop = (name: string) => (name.endsWith(".") ? name : `${name}.`);
+
 /** A first draft of the note to the broker, in the underwriter's name. Written by code from the facts, not by an agent. */
 export function decisionEmail(file: FileDoc, p: Person, d: Decision): { subject: string; body: string } | null {
   if (d === "refer") return null;
@@ -236,13 +239,13 @@ export function decisionEmail(file: FileDoc, p: Person, d: Decision): { subject:
   const start = str(file, "account.effective_date");
   const sign = `Kind regards,\n${p.name}\n${p.title}, Tarnfield Commercial Insurance`;
   if (d === "quote") {
-    return { subject: `${insured}: we would like to quote`, body: `Hi ${first},\n\nThank you for sending us ${insured}. We would like to quote for this one, and I am working on terms now. I will send them to you as soon as they are ready.\n\nIf anything changes${start ? ` before ${longDate(start)}` : ""}, or you hear that the client has a deadline, let me know and I will plan around it.\n\n${sign}` };
+    return { subject: `${insured}: we would like to quote`, body: `Hi ${first},\n\nThank you for sending us ${stop(insured)} We would like to quote for this one, and I am working on terms now. I will send them to you as soon as they are ready.\n\nIf anything changes${start ? ` before ${longDate(start)}` : ""}, or you hear that the client has a deadline, let me know and I will plan around it.\n\n${sign}` };
   }
   const why = file.checks.filter((c) => c.status === "hit" && c.outcome === "decline");
   const reasons = why.map((c) => brokerWords(c.rule, c.found)).filter(Boolean);
   return {
     subject: `${insured}: not one for us`,
-    body: `Hi ${first},\n\nThank you for sending us ${insured}. We are not able to offer terms on this one.${reasons.length ? ` ${reasons.join(" ")}` : ` ${BLANK}`}\n\nI wanted to tell you early, so that you have time to place it elsewhere${start ? ` before ${longDate(start)}` : ""}.\n\n${sign}`,
+    body: `Hi ${first},\n\nThank you for sending us ${stop(insured)} We are not able to offer terms on this one.${reasons.length ? ` ${reasons.join(" ")}` : ` ${BLANK}`}\n\nI wanted to tell you early, so that you have time to place it elsewhere${start ? ` before ${longDate(start)}` : ""}.\n\n${sign}`,
   };
 }
 

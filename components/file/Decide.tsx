@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { decideAction, takeAction } from "@/app/actions";
 import { goesAgainst, onMerits, referTo } from "@/lib/domain/authority";
 import { clock } from "@/lib/domain/format";
@@ -125,11 +125,18 @@ export function Decide() {
 /** A decision that has been made, signed in blue. */
 export function Decided() {
   const { v } = useFile();
+  const newest = useRef<HTMLElement>(null);
+  const seen = useRef(v.decisions.length);
+  // Signing happens far down the page and the signed decision is at the top of it. Go there, so that people see what they signed.
+  useEffect(() => {
+    if (v.decisions.length > seen.current) newest.current?.scrollIntoView({ block: "center" });
+    seen.current = v.decisions.length;
+  }, [v.decisions.length]);
   if (!v.decisions.length) return null;
   return (
     <>
-      {[...v.decisions].reverse().map((d) => (
-        <section className="sheet decide" key={d.at}>
+      {[...v.decisions].reverse().map((d, i) => (
+        <section className="sheet decide" key={d.at} ref={i === 0 ? newest : undefined}>
           <div className="pad signed">
             <div>
               <h2 className={`d-${d.decision}`}>{d.decision === "quote" ? "Quoted" : d.decision === "decline" ? "Declined" : "Referred"}</h2>

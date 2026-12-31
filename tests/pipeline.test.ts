@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { query } from "../lib/db";
 import { getSubmission, listDecisions, listDocs, listEvents, listMessages, listSteps } from "../lib/db/store";
-import { decide, passOn, sendQuestions, setFact, settle } from "../lib/desk";
+import { decide, decisionEmail, passOn, sendQuestions, setFact, settle } from "../lib/desk";
 import { get, val } from "../lib/domain/file";
 import { person } from "../lib/domain/people";
 import { canonical, firstBreak, sha256 } from "../lib/domain/record";
@@ -148,6 +148,12 @@ describe("asking about a file", () => {
 });
 
 describe("deciding", () => {
+  it("writes the broker a short, clear answer in the underwriter's name", async () => {
+    const no = decisionEmail(await file(48210), owen, "decline")!;
+    expect(no.body).toContain("Thank you for sending us Ridgeway Foods, Inc. We are not able to offer terms");
+    expect(no.body).toContain("Owen Blake");
+    expect(decisionEmail(await file(48207), owen, "quote")!.body).toContain("Thank you for sending us Tolland Furniture Company. We would like to quote");
+  });
   it("refuses anyone who is not an underwriter", async () => {
     for (const p of [maya, marcus]) await expect(decide(ws, 48207, p, { decision: "quote", reason: "Looks good to me." })).rejects.toThrow(/Only an underwriter/);
   });
