@@ -15,6 +15,8 @@ export interface Outstanding {
   id: string;
   what: string;
   detail?: string;
+  /** What the broker said when we asked before. */
+  heard?: string;
 }
 
 export function outstanding(file: Pick<FileDoc, "missing" | "findings" | "checks">): Outstanding[] {
@@ -22,7 +24,7 @@ export function outstanding(file: Pick<FileDoc, "missing" | "findings" | "checks
   const seen = (f: Finding) => (f.id.startsWith("ask.") ? file.checks.find((c) => c.rule === f.id.slice(4))?.found : f.detail);
   return [
     ...file.missing.filter((m) => m.state === "open" || m.state === "asked").map((m) => ({ id: m.id, what: m.ask })),
-    ...file.findings.filter((f) => f.state !== "settled" && f.ask && (f.blocking || f.kind === "undisclosed" || f.kind === "conflict")).map((f) => ({ id: f.id, what: f.ask!, detail: seen(f) })),
+    ...file.findings.filter((f) => f.state !== "settled" && f.ask && (f.blocking || f.kind === "undisclosed" || f.kind === "conflict")).map((f) => ({ id: f.id, what: f.ask!, detail: seen(f), heard: f.heard })),
   ];
 }
 
@@ -45,6 +47,7 @@ export async function emailAgent(call: CallAgent, file: Pick<FileDoc, "facts" | 
 Rules:
 - Ask for every item on the list, one question each, and nothing else. Do not add extra details to a question: every extra makes the answer slower.
 - Say briefly why when the reason is not obvious, for example when two documents disagree. Say which document says what.
+- If the broker has already answered part of an item, do not ask for that part again. Ask only for what is left, and say what they already told us.
 - Be warm and brief, like a colleague who has read the file properly. No flattery.
 - Do not hint at a decision, a price, how likely a quote is, or what the appetite guide says.
 - Do not promise a date.
@@ -54,7 +57,7 @@ Business: ${insured}
 ${start ? `Cover to start: ${longDate(start)}` : "Start date not given"}
 
 Items to ask for:
-${items.map((i) => `${i.id} | ${i.what}${i.detail ? ` | background: ${i.detail}` : ""}`).join("\n")}`,
+${items.map((i) => `${i.id} | ${i.what}${i.detail ? ` | background: ${i.detail}` : ""}${i.heard ? ` | we asked before, and the broker's answer was: ${i.heard}` : ""}`).join("\n")}`,
   });
 
   // Code makes sure nothing was dropped or made up.

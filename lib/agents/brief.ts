@@ -59,7 +59,7 @@ Appetite checks:
 ${file.checks.map((c) => `${c.rule} | ${c.title} | ${c.status === "hit" ? `guide says ${c.outcome}` : c.status === "pass" ? "fine" : "not known"} | ${c.found}${ruleOf(guide, c.rule) && c.status === "hit" ? ` | clause: ${clause(ruleOf(guide, c.rule)!)}` : ""}`).join("\n")}
 
 Findings:
-${file.findings.map((f) => `${f.id} | ${f.kind} | ${f.title}. ${f.detail}${f.state === "settled" ? ` | settled: ${f.settled?.note}` : ""}`).join("\n") || "None."}
+${file.findings.map((f) => `${f.id} | ${f.kind} | ${f.title}. ${f.detail}${f.state === "settled" ? ` | settled${f.settled?.by === "broker" ? " by the broker" : ""}: ${f.settled?.note}` : f.heard ? ` | the broker's answer so far: ${f.heard}` : ""}`).join("\n") || "None."}
 
 Still missing: ${file.missing.filter((m) => m.state !== "waived" && m.state !== "answered").map((m) => m.label).join(", ") || "nothing"}
 

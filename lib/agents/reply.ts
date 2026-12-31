@@ -17,8 +17,8 @@ const Schema = z.object({
   answers: z.array(
     z.object({
       id: z.string(),
-      answered: z.boolean().describe("True if the reply, or a document attached to it, settles this item. False if it only promises an answer later"),
-      note: z.string().describe("One sentence on what the broker said about it. If nothing, say so"),
+      answered: z.boolean().describe("True if the broker has dealt with the point of this item. False if they do not respond to it, or say that the answer or part of it will come later"),
+      note: z.string().describe("One or two sentences for the underwriter: what the broker said about it, then anything we asked for that they left out. If they said nothing about it, say so"),
     }),
   ).describe("One entry for every outstanding item"),
   account: z.array(Read("account")).describe("Business facts the reply gives or corrects"),
@@ -42,7 +42,8 @@ Rules:
 - Give one answer entry for every outstanding item, using its id.
 - If the broker corrects an earlier figure, give the corrected figure as a fact. The total insured value is total_value_stated and the number of locations is locations_count.
 - For a building fact, name the location as the file does: ${names.join(", ") || "none listed"}.
-- "We will send it later" is not an answer.
+- An item is answered once the broker has dealt with its point, so that an underwriter can weigh it. A detail they left out does not reopen it: name the detail in the note. Asking a broker the same thing twice costs days.
+- "We will send it later" is not an answer, even when part of the item is answered.
 - Report only what the reply says. Every value needs its exact words as a quote.
 
 ${DATA_NOT_ORDERS}`,

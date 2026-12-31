@@ -28,7 +28,7 @@ const SCORING = `scoring-${SCORING_VERSION}`;
 /** The desk the scoring runs on. Its name starts with "template" so that it is never cleaned up as a visitor's. */
 const EVALUATION = `template-${SCORING}`;
 /** The same for what happens after a broker replies. */
-const REPLIES = "replies-1";
+const REPLIES = "replies-2";
 
 /** What Tarnfield's people had already done before the visitor arrived, in minutes after the email came in. */
 const SCRIPT: Record<string, { after: number; act: (ws: string, ref: number) => Promise<void> }> = {

@@ -119,6 +119,9 @@ describe("the assistant's work", () => {
     const s = (await getSubmission(ws, 48209))!;
     expect(s.file!.findings.filter((f) => f.blocking && f.state !== "settled").map((f) => f.id)).toEqual(["ask.P7"]);
     expect(s.state).toBe("assistant");
+    // What the broker did say stays on the file, and the next email is written knowing it.
+    expect(s.file!.findings.find((f) => f.id === "ask.P7")!.heard).toBe("Answered in the reply.");
+    expect(calls.filter((c) => c.agent === "broker email").at(-1)!.prompt).toContain("we asked before, and the broker's answer was: Answered in the reply.");
     await settle(ws, 48209, maya, "ask.P7", "New rebuild costs are on their way. Priya is happy to look without them.");
     expect((await getSubmission(ws, 48209))!.lane).toBe("refer");
     await passOn(ws, 48209, maya);

@@ -88,6 +88,8 @@ export interface Finding {
   by: "agent" | "code";
   state: "open" | "asked" | "settled";
   settled?: { by: string; at: string; note: string };
+  /** What the broker said when asked, if that did not settle it. */
+  heard?: string;
 }
 
 export interface Missing {

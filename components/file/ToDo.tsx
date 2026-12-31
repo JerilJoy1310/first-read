@@ -84,6 +84,7 @@ function Settle({ x, run, busy }: { x: Finding; run: Run; busy: boolean }) {
     <>
       <p className="q">{x.title}{x.state === "asked" && <span className="tag" style={{ marginLeft: 8 }}>Asked</span>}</p>
       <p>{x.detail}</p>
+      {x.heard && <p style={{ marginTop: 4 }}><strong style={{ fontWeight: 600 }}>{f.broker.contact.split(" ")[0]}&rsquo;s answer so far:</strong> {x.heard}</p>}
       {x.sources.length > 0 && <p className="refs">{x.sources.map((s, i) => <Src key={i} source={s} small>{sourceName(v, s)}</Src>)}</p>}
       {writing ? (
         <Reason label="How was it settled?" busy={busy} cancel={() => setWriting(false)} go={(note) => run(() => settleAction(v.ref, x.id, note))} />

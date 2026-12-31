@@ -86,7 +86,7 @@ export function applyGuide<T extends Pick<FileDoc, "facts" | "business" | "findi
     .map((c) => {
       const old = file.findings.find((f) => f.id === `ask.${c.rule}`);
       return {
-        id: `ask.${c.rule}`, kind: "concern", by: "code", blocking: true, state: old?.state ?? "open", settled: old?.settled, sources: file.facts.filter((f) => c.refs.includes(f.id) && f.source).slice(0, 2).map((f) => f.source!),
+        id: `ask.${c.rule}`, kind: "concern", by: "code", blocking: true, state: old?.state ?? "open", settled: old?.settled, ...(old?.heard ? { heard: old.heard } : {}), sources: file.facts.filter((f) => c.refs.includes(f.id) && f.source).slice(0, 2).map((f) => f.source!),
         title: c.rule === "P7" ? "Building values look low" : c.title,
         detail: `${c.found} ${clause(ruleOf(guide, c.rule)!)}`,
         ask: c.rule === "P7" ? "how the building values were set, and what it would cost to rebuild today" : c.found,
@@ -102,6 +102,6 @@ export function applyGuide<T extends Pick<FileDoc, "facts" | "business" | "findi
 export function carryOver(now: Finding[], before: Finding[]): Finding[] {
   return now.map((f) => {
     const old = before.find((b) => b.id === f.id);
-    return old && old.state !== "open" ? { ...f, state: old.state, ...(old.settled ? { settled: old.settled } : {}) } : f;
+    return old && old.state !== "open" ? { ...f, state: old.state, ...(old.settled ? { settled: old.settled } : {}), ...(old.heard ? { heard: old.heard } : {}) } : f;
   });
 }

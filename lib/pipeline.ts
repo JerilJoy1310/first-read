@@ -337,9 +337,14 @@ async function readRun(c: Ctx, guide: Guide, version: number, today: string) {
   // 6. The guide. Code only.
   let findings = carryOver([...sheet.findings, ...agentFindings], before?.findings ?? []);
   const now = new Date().toISOString();
-  const answered = new Map(answers.filter((a) => a.answered).map((a) => [a.id, a.note]));
-  findings = findings.map((f) => (answered.has(f.id) && f.state !== "settled" ? { ...f, state: "settled", settled: { by: "broker", at: now, note: answered.get(f.id)! } } : f));
-  const askedBefore = (before?.findings ?? []).filter((f) => f.id.startsWith("ask.")).map((f) => (answered.has(f.id) ? { ...f, state: "settled" as const, settled: { by: "broker", at: now, note: answered.get(f.id)! } } : f));
+  const reply = new Map(answers.map((a) => [a.id, a]));
+  const heard = (f: Finding): Finding => {
+    const a = reply.get(f.id);
+    if (!a || f.state === "settled") return f;
+    return a.answered ? { ...f, state: "settled", settled: { by: "broker", at: now, note: a.note } } : { ...f, heard: a.note };
+  };
+  findings = findings.map(heard);
+  const askedBefore = (before?.findings ?? []).filter((f) => f.id.startsWith("ask.")).map(heard);
 
   const base: FileDoc = { ...emptyFile((intake?.insured_name ? intake.summary : null) ?? before?.summary ?? inShort(sheet) ?? s.subject, isReply ? before!.broker : sheet.broker, version), facts: sheet.facts, business, findings: [...findings, ...askedBefore], missing: before?.missing ?? [] };
   const judged = await step(c, "rules", "code", `Check it against appetite guide ${version}`, async () => {
