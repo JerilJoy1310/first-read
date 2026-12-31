@@ -196,7 +196,7 @@ create table if not exists first_read.usage_days (
 );
 
 -- Nobody edits the record. This stops the owner of the tables too, not only the app.
-create or replace function first_read.append_only() returns trigger language plpgsql as $$
+create or replace function first_read.append_only() returns trigger language plpgsql set search_path = '' as $$
 begin
   if current_setting('first_read.purging', true) = 'yes' then
     return old;
