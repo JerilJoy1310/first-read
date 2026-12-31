@@ -34,7 +34,8 @@ You can also send your own email with your own attachments, under *Receive an em
 | Apply the appetite guide and authority limits | Code | Same facts, same answer, every time |
 | Write the case for and against | Briefing agent | Can be more cautious than the guide, never less |
 | Draft one email with every question | Email agent | Cannot send it |
-| Match the broker's reply to what was asked | Reply agent | |
+| Match the broker's reply to what was asked | Reply agent | Says what the broker left out |
+| Answer an underwriter's question about a file | Ask agent | From that file's papers only, with the words it rests on |
 | Send the email, settle a disagreement, correct a fact | **An assistant** | |
 | Quote, decline or refer | **An underwriter with the authority** | Gives a reason, and signs |
 | Change the guide | **The Chief Underwriting Officer** | |
