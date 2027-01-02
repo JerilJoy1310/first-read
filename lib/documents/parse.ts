@@ -38,6 +38,8 @@ export function mediaTypeOf(name: string, given?: string): string | null {
 const TINY = 5;
 const MAX_PAGES = 40;
 const MAX_ROWS = 400;
+/** Longer than any answer on a form. What is beyond it is not read. */
+const MAX_CELL = 2_000;
 
 export async function readDocument(id: string, name: string, mediaType: string, data: Uint8Array): Promise<DocText> {
   const media = ACCEPTED[mediaType];
@@ -62,7 +64,7 @@ export async function readDocument(id: string, name: string, mediaType: string, 
       name: s,
       rows: (XLSX.utils.sheet_to_json(wb.Sheets[s], { header: 1, raw: true, defval: null, blankrows: true }) as (string | number | boolean | Date | null)[][])
         .slice(0, MAX_ROWS)
-        .map((r) => r.slice(0, 40).map((c) => (c instanceof Date ? c.toISOString().slice(0, 10) : typeof c === "string" ? c.trim() || null : c))),
+        .map((r) => r.slice(0, 40).map((c) => (c instanceof Date ? c.toISOString().slice(0, 10) : typeof c === "string" ? c.slice(0, MAX_CELL).trim() || null : c))),
     }));
     return { id, name, media, sheets, pages: sheets.map((s, i) => ({ n: i + 1, text: sheetText(s), scanned: false })) };
   }

@@ -68,9 +68,14 @@ export function applySheetMap(doc: DocText, map: SheetMap): { locations: { cells
   return { locations, printedTotal };
 }
 
+/** A spreadsheet cell can hold 32,000 characters. Nobody's address does. */
+const LONGEST_ADDRESS = 300;
+
 /** "2901 S Lynhurst Dr, Indianapolis, IN 46241" into its parts. Also takes a line break for a comma and a state in full. */
 export function splitAddress(s: string): { key: string; value: string }[] {
-  const t = s.trim().replace(/\s*[\r\n]+\s*/g, ", ").replace(/,\s*,/g, ",").replace(/,?\s*(?:USA|United States)\.?$/i, "");
+  const lines = s.slice(0, LONGEST_ADDRESS * 10).split(/[\r\n]+/).map((x) => x.split(/\s+/).filter(Boolean).join(" ")).filter(Boolean);
+  const whole = lines.join(", ").slice(0, LONGEST_ADDRESS).trim();
+  const t = whole.split(",").map((x) => x.trim()).filter((x, i, all) => x || i === 0 || i === all.length - 1).join(", ").replace(/,? ?(?:USA|United States)\.?$/i, "");
   const m = /^(.*?),\s*([^,]+?),?\s+([A-Za-z]{2}|(?:New |North |South |West |Rhode )?[A-Za-z]{4,})\.?,?\s*(\d{5})?(?:-\d{4})?$/.exec(t);
   const state = m && stateCode(m[3]);
   if (!m || !state) return [{ key: "address", value: t }];

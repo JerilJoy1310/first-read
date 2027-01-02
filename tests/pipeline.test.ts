@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { query } from "../lib/db";
 import { currentGuide, getSubmission, latestRun, listDecisions, listDocs, listEvents, listMessages, listSteps, listSubmissions } from "../lib/db/store";
-import { holdsSecret } from "../lib/guard";
+import { fromOurPages, holdsSecret } from "../lib/guard";
 import { useRun as countRun } from "../lib/limits";
 import { decide, decisionEmail, passOn, sendQuestions, setFact, settle } from "../lib/desk";
 import { agentsHeld, listApprovals, RELEASE, signRelease } from "../lib/approval";
@@ -271,6 +271,11 @@ describe("a public link", () => {
     await resetWorkspace(own);
     const [w] = await query<{ live_runs: number }>("select live_runs from first_read.workspaces where id = $1", [own]);
     expect(w.live_runs).toBe(2);
+  });
+  it("lays out a desk only for its own pages, so that another site cannot replace a visitor's", () => {
+    const ask = (headers: Record<string, string>) => fromOurPages(new Request("https://first-read.example/api/desk", { method: "POST", headers: { host: "first-read.example", ...headers } }));
+    expect([ask({ "sec-fetch-site": "same-origin" }), ask({ origin: "https://first-read.example" }), ask({})]).toEqual([true, true, true]);
+    expect([ask({ "sec-fetch-site": "cross-site" }), ask({ "sec-fetch-site": "same-site" }), ask({ "sec-fetch-site": "none" }), ask({ origin: "https://elsewhere.example" }), ask({ origin: "null" })]).toEqual([false, false, false, false, false]);
   });
   it("starts the setup and the scheduled job only for a caller with the secret", () => {
     const ask = (authorization?: string) => holdsSecret(new Request("https://first-read.example/api/cron", { headers: authorization ? { authorization } : {} }));

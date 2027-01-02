@@ -115,15 +115,38 @@ function looseDate(quote: string, isoDate: string): boolean {
   return parseValue("date", `${m[1]} ${m[2]}, ${isoDate.slice(0, 4)}`) === isoDate;
 }
 
+const REFUSED = /\b(?:(?:will|would|did|does|is|are|has|have) not (?:be )?(?:renew|renewing|renewed|offer(?:ed)? renewal)|won't renew|(?:declined|refused|chose not) to renew|notice of (?:non-?renewal|cancell?ation)|(?:was|were|been) (?:non-?renewed|cancell?ed by))\b/gi;
+const VERB = /\b(?:will|would|did|does|is|are|has|have|won't|declined|refused|chose|notice|was|were|been)\b/i;
+const NEGATIVE = /\b(?:no|not|never|any)\b/i;
+const INSURER = /\b(?:insurer|carrier|company|policy)\b/i;
+/** Where a sentence may stop. */
+const ENDS = new Set([".", "?", "!", "\n"]);
+
 /**
  * A statement that an insurer would not renew. An agent may read it as the insurer's business and
  * answer "no" to "was cover refused?", so code looks for the words and has a person check.
+ *
+ * The words are found first and the sentence is taken from around them, so the time this takes
+ * grows with the length of the document and no faster, whatever a broker sends.
  */
 export function refusedRenewal(doc: DocText): Source | null {
   for (const p of doc.pages) {
-    for (const m of p.text.matchAll(/[^.?!\n]*\b(?:(?:will|would|did|does|is|are|has|have) not (?:be )?(?:renew|renewing|renewed|offer(?:ed)? renewal)|won't renew|(?:declined|refused|chose not) to renew|notice of (?:non-?renewal|cancell?ation)|(?:was|were|been) (?:non-?renewed|cancell?ed by))\b[^.?!\n]*(?:\n[^.?!\n]*)?/gi)) {
-      if (/^\s*\?/.test(p.text.slice(m.index + m[0].length)) || /\bnever\b/i.test(m[0]) || /\b(no|not|never|any)\b[^.]*\b(insurer|carrier|company|policy)\b/i.test(m[0].split(/\b(?:will|would|did|does|is|are|has|have|won't|declined|refused|chose|notice|was|were|been)\b/i)[0])) continue; // a question on a form, or "no insurer has refused to renew"
-      return { doc: doc.id, page: p.n, quote: m[0].trim() };
+    const text = p.text;
+    let done = 0;
+    for (const m of text.matchAll(REFUSED)) {
+      if (m.index < done) continue; // the same sentence again
+      let from = m.index, to = m.index + m[0].length;
+      while (from > done && !ENDS.has(text[from - 1])) from--;
+      while (to < text.length && !ENDS.has(text[to])) to++;
+      if (text[to] === "\n") for (to++; to < text.length && !ENDS.has(text[to]); ) to++; // a sentence can run on to the next line
+      done = to;
+      const said = text.slice(from, to);
+      let next = to;
+      while (next < text.length && /\s/.test(text[next])) next++;
+      const before = said.slice(0, VERB.exec(said)?.index ?? said.length), no = NEGATIVE.exec(before);
+      // a question on a form, or "no insurer has refused to renew"
+      if (text[next] === "?" || /\bnever\b/i.test(said) || (no && INSURER.test(before.slice(no.index + no[0].length)))) continue;
+      return { doc: doc.id, page: p.n, quote: said.trim() };
     }
   }
   return null;

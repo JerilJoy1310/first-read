@@ -226,7 +226,7 @@ What I would do next: run it on a few hundred files Tarnfield has already decide
 | [`lib/desk.ts`](lib/desk.ts) | Everything a person can do. Each change and its entry in the record are saved together or not at all |
 | [`lib/domain/record.ts`](lib/domain/record.ts), [`db/schema.sql`](db/schema.sql) | The sealed record |
 | [`lib/evaluate.ts`](lib/evaluate.ts) | How the agents are scored |
-| [`tests/`](tests) | 97 tests: the rules, the whole path, authority, approvals, the record, crash recovery, and the mistakes real models made |
+| [`tests/`](tests) | 100 tests: the rules, the whole path, authority, approvals, the record, crash recovery, and the mistakes real models made |
 
 Next.js on Vercel, Postgres on Supabase, models through the Vercel AI Gateway. Claude Haiku 5.5 reads and Claude Sonnet 5.6 weighs. Both are settings, and the record shows which one worked on each file. Requests go only to providers that do not train on the data or keep it.
 

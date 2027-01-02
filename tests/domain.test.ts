@@ -72,6 +72,8 @@ describe("reading values", () => {
     expect(parts("12 Main St\nSpringfield, Ohio 45501")).toEqual(["12 Main St", "Springfield", "OH", "45501"]);
     expect(parts("12 Main St, Suite 4, New York, New York 10001-1234")).toEqual(["12 Main St, Suite 4", "New York", "NY", "10001"]);
     expect(parts("100 Ohio Street, Toledo")).toEqual(["100 Ohio Street, Toledo"]);
+    expect(parts("  12  Main St \r\n \n Springfield ,, OH 45501, USA")).toEqual(["12 Main St", "Springfield", "OH", "45501"]);
+    expect(parts("2901 S Lynhurst Dr, Indianapolis IN 46241")).toEqual(["2901 S Lynhurst Dr", "Indianapolis", "IN", "46241"]);
   });
   it("does not take a subtotal in the middle of a schedule for a building", () => {
     const rows = [["Property", "City", "ST", "Built", "Bldg $", "TIV $"], ["Oak Hill", "Nashville", "TN", 1996, 4200, 4960], ["Tennessee subtotal", null, null, null, 4200, 4960], ["Doctors Park", "Asheville", "NC", 1985, 3150, 3690], ["GRAND TOTAL", null, null, null, 7350, 8650]];
@@ -126,6 +128,20 @@ describe("the evidence check", () => {
     expect(says("Great Plains sent notice that it will not renew because it is leaving Tennessee.")).toContain("will not renew");
     expect(says("They got a notice of non-renewal last week.")).toBeTruthy();
     for (const s of ["Has any insurer declined, canceled or refused to renew you?\nNo", "No insurer has refused to renew.", "We have never been non-renewed.", "Great Plains has offered renewal with a 22% increase."]) expect(says(s)).toBeNull();
+  });
+  it("takes the whole sentence a refused renewal is in, and the line it runs on to", () => {
+    const says = (text: string) => refusedRenewal({ ...doc, pages: [{ n: 1, text, scanned: false }] })?.quote ?? null;
+    expect(says("Hello. Great Plains will not renew, and\nthey have declined to renew others. Thanks.")).toBe("Great Plains will not renew, and\nthey have declined to renew others");
+    expect(says("No carrier has declined to renew. Great Plains was non-renewed by mistake.")).toBe("Great Plains was non-renewed by mistake");
+  });
+  it("is not slowed down by text made to slow it down", () => {
+    const n = 200_000;
+    const long = ["a ".repeat(n / 2), " ".repeat(n), "no ".repeat(n / 3), "will not renew any ".repeat(n / 19), "never will not renew\n".repeat(n / 21)];
+    const cells = [" ".repeat(n), `12 Main St${" ".repeat(n)}x`, ",".repeat(n), ", ".repeat(n / 2), "a b,".repeat(n / 4), "\n \t".repeat(n / 3), `x,${" a".repeat(n / 2)}`];
+    const start = performance.now();
+    for (const text of long) refusedRenewal({ ...doc, pages: [{ n: 1, text, scanned: false }] });
+    for (const c of cells) for (let i = 0; i < 50; i++) splitAddress(c);
+    expect(performance.now() - start).toBeLessThan(1_500);
   });
   it("reads numbers out of a sentence", () => {
     expect(numbersIn("$18.4m across 3 sites, 1 claim of $84,300")).toEqual([18_400_000, 3, 1, 84_300]);
