@@ -1,6 +1,8 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { query } from "../lib/db";
-import { currentGuide, getSubmission, listDecisions, listDocs, listEvents, listMessages, listSteps, listSubmissions } from "../lib/db/store";
+import { currentGuide, getSubmission, latestRun, listDecisions, listDocs, listEvents, listMessages, listSteps, listSubmissions } from "../lib/db/store";
+import { holdsSecret } from "../lib/guard";
+import { useRun as countRun } from "../lib/limits";
 import { decide, decisionEmail, passOn, sendQuestions, setFact, settle } from "../lib/desk";
 import { agentsHeld, listApprovals, RELEASE, signRelease } from "../lib/approval";
 import { groupsFor } from "../lib/desk-view";
@@ -8,7 +10,7 @@ import { get, val } from "../lib/domain/file";
 import { person } from "../lib/domain/people";
 import { canonical, firstBreak, sha256 } from "../lib/domain/record";
 import { score, type ReplyScore } from "../lib/evaluate";
-import { deliver, deliverReply, prepare } from "../lib/pipeline";
+import { deliver, deliverReply, prepare, STALE_MS, toResume } from "../lib/pipeline";
 import { brokerOf, sample, SAMPLES, sampleEmail, sampleReply } from "../lib/samples";
 import { buildTemplate, createWorkspace, resetWorkspace, runReplies, setupStatus, TEMPLATE } from "../lib/workspace";
 import { readFile } from "node:fs/promises";
@@ -249,6 +251,39 @@ describe("approving the agents", () => {
     const w = await createWorkspace();
     await query("insert into first_read.approvals (ws, n, release, action, by_person, note, at) values ($1, 2, $2, 'approved', 'marcus', 'An older release, approved last month.', now())", [w, RELEASE - 1]);
     expect(await agentsHeld(w)).toMatch(/has not been approved yet/);
+  });
+});
+
+describe("a public link", () => {
+  it("does not restart a run that went quiet while the agents are stopped", async () => {
+    const own = await createWorkspace();
+    await query("update first_read.runs set state = 'running', beat_at = now() - interval '1 hour' where ws = $1 and ref = 48210", [own]);
+    const now = async () => toResume(own, (await getSubmission(own, 48210))!, await latestRun(own, 48210));
+    expect(await now()).toBe("new");
+    await signRelease(own, marcus, "stopped", "Stopping them to look at a file.");
+    expect(await now()).toBeNull();
+    expect(STALE_MS).toBeLessThan(60 * 60_000);
+  });
+  it("counts a visitor's live runs across a fresh desk", async () => {
+    const own = await createWorkspace();
+    await countRun(own);
+    await countRun(own);
+    await resetWorkspace(own);
+    const [w] = await query<{ live_runs: number }>("select live_runs from first_read.workspaces where id = $1", [own]);
+    expect(w.live_runs).toBe(2);
+  });
+  it("starts the setup and the scheduled job only for a caller with the secret", () => {
+    const ask = (authorization?: string) => holdsSecret(new Request("https://first-read.example/api/cron", { headers: authorization ? { authorization } : {} }));
+    const was = { secret: process.env.CRON_SECRET, vercel: process.env.VERCEL };
+    try {
+      process.env.VERCEL = "1";
+      delete process.env.CRON_SECRET;
+      expect([ask(), ask("Bearer "), ask("Bearer undefined")]).toEqual([false, false, false]);
+      process.env.CRON_SECRET = "a long random string";
+      expect([ask(), ask("Bearer something else"), ask("a long random string"), ask("Bearer a long random string")]).toEqual([false, false, false, true]);
+    } finally {
+      for (const [k, v] of [["CRON_SECRET", was.secret], ["VERCEL", was.vercel]] as const) v === undefined ? delete process.env[k] : (process.env[k] = v);
+    }
   });
 });
 

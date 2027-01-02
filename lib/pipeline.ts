@@ -1,5 +1,6 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
+import { agentsHeld } from "./approval";
 import { lookAgainAgent } from "./agents/again";
 import { applyGuide, carryOver, gatherFacts, ownSystems, sameName } from "./agents/assemble";
 import { appetiteAgent } from "./agents/appetite";
@@ -21,7 +22,7 @@ import { personName } from "./domain/people";
 import { sha256, type RecordEvent } from "./domain/record";
 import { findMissing } from "./domain/rules";
 import type { Fact, FileDoc, Finding, State } from "./domain/types";
-import { currentGuide, getBlob, getSubmission, latestRun, listDocs, listMessages, listSteps, query, record, save, tx, type Doc, type Run } from "./db/store";
+import { currentGuide, getBlob, getSubmission, latestRun, listDocs, listMessages, listSteps, query, record, save, tx, type Doc, type Run, type Submission } from "./db/store";
 
 export interface Incoming {
   sample?: string | null;
@@ -77,6 +78,14 @@ async function storeMessage(q: typeof query, ws: string, ref: number, id: string
 export type Trigger = "new" | "reply" | "update";
 /** A run that has not shown a sign of life for this long is taken to have died, and is picked up again. */
 export const STALE_MS = 150_000;
+
+/** What to pick up again when a run has gone quiet or never began. Nothing while the agents are stopped. */
+export async function toResume(ws: string, sub: Submission, run: Run | null, now = Date.now()): Promise<Trigger | null> {
+  const quiet = run?.state === "running" && now - run.beat_at.getTime() > STALE_MS;
+  const never = sub.state === "reading" && run?.state !== "running" && now - sub.received_at.getTime() > 20_000;
+  if (!(quiet || never) || (await agentsHeld(ws))) return null;
+  return quiet ? (run.trigger as Trigger) : sub.file ? "reply" : "new";
+}
 
 interface Ctx {
   ws: string;

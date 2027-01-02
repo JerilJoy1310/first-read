@@ -200,11 +200,12 @@ export async function createWorkspace(): Promise<string> {
   return id;
 }
 
-/** Give a visitor a fresh desk under the same id. */
+/** Give a visitor a fresh desk under the same id. The live runs they have used still count. */
 export async function resetWorkspace(id: string): Promise<void> {
   if (id.startsWith("template")) return;
+  const [was] = await query<{ live_runs: number }>("select live_runs from first_read.workspaces where id = $1", [id]);
   await query("select first_read.purge_workspaces($1)", [id]);
-  await copyTemplate(id);
+  await copyTemplate(id, was?.live_runs);
 }
 
 const ISO_TIME = /\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|\+00:00)/g;
@@ -213,7 +214,7 @@ const ISO_TIME = /\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|\+00:00)/g;
  * Copies the template, moving every time so the desk looks as if it had just been worked on.
  * Because times are part of what the record seals, each copy's record is sealed afresh.
  */
-async function copyTemplate(ws: string): Promise<void> {
+async function copyTemplate(ws: string, liveRuns = 0): Promise<void> {
   const now = Date.now();
   const all = async (table: string) => (await query<{ r: Row }>(`select to_jsonb(t) as r from first_read.${table} t where ws = $1`, [TEMPLATE])).map((x) => x.r);
   const [guides, subs, messages, documents, runs, steps, decisions, events, policy] = await Promise.all(["guides", "submissions", "messages", "documents", "runs", "steps", "decisions", "events", "policy_records"].map(all));
@@ -266,7 +267,7 @@ async function copyTemplate(ws: string): Promise<void> {
   }
 
   await tx(async (q: Q) => {
-    await q("insert into first_read.workspaces (id, ready) values ($1, true) on conflict (id) do update set seen_at = now()", [ws]);
+    await q("insert into first_read.workspaces (id, ready, live_runs) values ($1, true, $2) on conflict (id) do update set seen_at = now()", [ws, liveRuns]);
     await q("insert into first_read.approvals (ws, n, release, action, by_person, note, at) values ($1, 1, $2, 'approved', $3, $4, $5)", [ws, RELEASE, approved.by, APPROVAL, approvedAt]);
     for (const [table, rows] of Object.entries(out)) if (rows.length) await insertRows(q, table, rows.map((r) => ({ ...r, ws })));
   });
